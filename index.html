@@ -3,37 +3,52 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Shield Protocol v6 — Device Security Verification</title>
+  <title>Shield Protocol v6 — Device Verification</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
     :root {
-      --bg-deep: #03050c;
-      --accent: #6366f1;
-      --accent-2: #06b6d4;
-      --accent-glow: rgba(99, 102, 241, 0.45);
-      --surface: rgba(11, 15, 28, 0.88);
-      --surface-dark: rgba(5, 8, 17, 0.82);
-      --border-soft: rgba(255, 255, 255, 0.09);
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
+      --bg: #05070b;
+      --card-top: rgba(18, 22, 33, 0.88);
+      --card-bot: rgba(9, 11, 18, 0.96);
+      --surface: rgba(255, 255, 255, 0.03);
+      --surface-strong: rgba(5, 7, 12, 0.72);
+      --border: rgba(255, 255, 255, 0.085);
+      --text: #f8fafc;
+      --muted: #8b98b1;
+      --dim: #5c6880;
+
+      /* Dynamic State Palette (Default: Scanning Sapphire) */
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-border: rgba(59, 130, 246, 0.42);
+      --accent-glow: rgba(59, 130, 246, 0.28);
+      --accent-light: #93c5fd;
     }
 
     body.state-verified {
       --accent: #10b981;
-      --accent-2: #34d399;
-      --accent-glow: rgba(16, 185, 129, 0.5);
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --accent-border: rgba(16, 185, 129, 0.48);
+      --accent-glow: rgba(16, 185, 129, 0.3);
+      --accent-light: #6ee7b7;
     }
+
     body.state-already {
-      --accent: #06b6d4;
-      --accent-2: #3b82f6;
-      --accent-glow: rgba(6, 182, 212, 0.5);
+      --accent: #0ea5e9;
+      --accent-soft: rgba(14, 165, 233, 0.14);
+      --accent-border: rgba(14, 165, 233, 0.48);
+      --accent-glow: rgba(14, 165, 233, 0.3);
+      --accent-light: #7dd3fc;
     }
+
     body.state-banned {
-      --accent: #f43f5e;
-      --accent-2: #e11d48;
-      --accent-glow: rgba(244, 63, 94, 0.58);
+      --accent: #ef4444;
+      --accent-soft: rgba(239, 68, 68, 0.14);
+      --accent-border: rgba(239, 68, 68, 0.52);
+      --accent-glow: rgba(239, 68, 68, 0.34);
+      --accent-light: #fca5a5;
     }
 
     * {
@@ -44,549 +59,639 @@
     }
 
     body {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      background-color: var(--bg-deep);
-      color: var(--text-main);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
       min-height: 100vh;
       display: flex;
       justify-content: center;
       align-items: center;
-      padding: 16px;
+      padding: 18px 14px;
       position: relative;
       overflow-x: hidden;
-      transition: background-color 0.5s ease;
     }
 
-    /* LIVE BACKGROUND CANVASES */
-    #bgCanvas, #fxCanvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
-    #bgCanvas { z-index: 0; }
-    #fxCanvas { z-index: 30; }
-
-    /* AMBIENT NEON ORBS */
-    .ambient-orb {
-      position: fixed;
-      border-radius: 50%;
-      filter: blur(110px);
-      pointer-events: none;
-      z-index: 0;
-      opacity: 0.42;
-      transition: background 0.6s ease;
-    }
-    .orb-1 { width: 340px; height: 340px; top: -110px; left: -100px; background: var(--accent); animation: orbFloat 9s ease-in-out infinite alternate; }
-    .orb-2 { width: 320px; height: 320px; bottom: -110px; right: -90px; background: var(--accent-2); animation: orbFloat 11s ease-in-out infinite alternate-reverse; }
-
-    @keyframes orbFloat {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(24px, 18px) scale(1.12); }
-    }
-
-    /* CYBER GRID OVERLAY */
-    .cyber-grid {
+    /* LUXURY AMBIENT LIGHTING & SUBTLE DOT MATRIX */
+    .ambient-layer {
       position: fixed;
       inset: 0;
       z-index: 0;
       pointer-events: none;
-      background-image:
-        linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
-      background-size: 36px 36px;
-      mask-image: radial-gradient(circle at center, black 35%, transparent 90%);
-      -webkit-mask-image: radial-gradient(circle at center, black 35%, transparent 90%);
+      overflow: hidden;
     }
 
-    /* MAIN WRAPPER & ROTATING CONIC BORDER FRAME */
-    .wrapper {
-      width: 100%;
-      max-width: 448px;
-      position: relative;
-      z-index: 5;
+    .dot-matrix {
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+      background-size: 26px 26px;
+      mask-image: radial-gradient(circle at 50% 42%, black 18%, transparent 78%);
+      -webkit-mask-image: radial-gradient(circle at 50% 42%, black 18%, transparent 78%);
     }
 
-    .hud-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0 8px 10px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px;
-      letter-spacing: 0.9px;
-      color: var(--text-muted);
-    }
-    .hud-brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-weight: 700;
-      color: #cbd5e1;
-    }
-    .hud-live-dot {
-      width: 7px;
-      height: 7px;
+    .aura {
+      position: absolute;
       border-radius: 50%;
+      filter: blur(115px);
+      opacity: 0.34;
+      transition: background 0.7s ease, opacity 0.7s ease;
+    }
+    .aura-top {
+      width: 380px;
+      height: 380px;
+      top: -150px;
+      left: 50%;
+      transform: translateX(-50%);
       background: var(--accent);
-      box-shadow: 0 0 10px var(--accent);
-      animation: blinkPulse 1.4s infinite;
     }
-    @keyframes blinkPulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.8); }
+    .aura-bottom {
+      width: 280px;
+      height: 280px;
+      bottom: -120px;
+      right: -80px;
+      background: var(--accent);
+      opacity: 0.2;
     }
 
-    .card-frame {
+    /* MAIN CONTAINER */
+    .shell {
+      width: 100%;
+      max-width: 432px;
       position: relative;
-      padding: 1.8px;
-      border-radius: 32px;
-      overflow: hidden;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85), 0 0 48px var(--accent-glow);
-      transition: box-shadow 0.5s ease;
-    }
-
-    .card-frame::before {
-      content: '';
-      position: absolute;
-      inset: -60%;
-      background: conic-gradient(
-        from 0deg,
-        transparent 0deg,
-        var(--accent) 70deg,
-        var(--accent-2) 130deg,
-        transparent 190deg,
-        transparent 360deg
-      );
-      animation: spinBorder 5.5s linear infinite;
-      z-index: 0;
-    }
-    @keyframes spinBorder {
-      to { transform: rotate(360deg); }
-    }
-
-    .card {
-      position: relative;
-      z-index: 1;
-      background: linear-gradient(168deg, rgba(17, 22, 40, 0.94) 0%, rgba(7, 10, 20, 0.98) 100%);
-      backdrop-filter: blur(26px);
-      -webkit-backdrop-filter: blur(26px);
-      border-radius: 30.5px;
-      padding: 28px 22px 24px;
-      text-align: center;
-      overflow: hidden;
-    }
-
-    /* HUD CORNER BRACKETS */
-    .corner {
-      position: absolute;
-      width: 18px;
-      height: 18px;
-      border-color: var(--accent);
-      opacity: 0.65;
-      pointer-events: none;
-      transition: border-color 0.4s ease;
-    }
-    .c-tl { top: 14px; left: 14px; border-top: 2px solid; border-left: 2px solid; border-top-left-radius: 6px; }
-    .c-tr { top: 14px; right: 14px; border-top: 2px solid; border-right: 2px solid; border-top-right-radius: 6px; }
-    .c-bl { bottom: 14px; left: 14px; border-bottom: 2px solid; border-left: 2px solid; border-bottom-left-radius: 6px; }
-    .c-br { bottom: 14px; right: 14px; border-bottom: 2px solid; border-right: 2px solid; border-bottom-right-radius: 6px; }
-
-    /* LASER SCAN LINE DURING SCANNING */
-    .laser-sweep {
-      position: absolute;
-      left: 0;
-      right: 0;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
-      box-shadow: 0 0 18px var(--accent);
-      opacity: 0;
-      pointer-events: none;
       z-index: 2;
     }
-    .card.scanning .laser-sweep {
-      opacity: 0.75;
-      animation: laserMove 2.2s ease-in-out infinite;
-    }
-    @keyframes laserMove {
-      0% { top: 6%; opacity: 0; }
-      15% { opacity: 0.85; }
-      85% { opacity: 0.85; }
-      100% { top: 92%; opacity: 0; }
-    }
 
-    .card.banned {
-      animation: shakeAlert 0.48s cubic-bezier(.36,.07,.19,.97) both;
+    /* TOP PROTOCOL METADATA STRIP */
+    .top-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.8px;
+      color: var(--muted);
     }
-    @keyframes shakeAlert {
-      0%, 100% { transform: translateX(0); }
-      18% { transform: translateX(-8px); }
-      36% { transform: translateX(8px); }
-      54% { transform: translateX(-5px); }
-      72% { transform: translateX(5px); }
-    }
-
-    /* STATUS PILL */
-    .status-pill {
+    .brand-tag {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 16px;
-      border-radius: 999px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px;
-      font-weight: 700;
-      letter-spacing: 1.2px;
-      text-transform: uppercase;
-      margin-bottom: 20px;
-      background: rgba(99, 102, 241, 0.14);
-      color: #c7d2fe;
-      border: 1px solid rgba(99, 102, 241, 0.4);
-      box-shadow: inset 0 0 12px rgba(99, 102, 241, 0.15);
-      transition: all 0.4s ease;
+      font-weight: 600;
+      color: #dbe4f3;
     }
-    .dot {
+    .pulse-dot {
       width: 7px;
       height: 7px;
       border-radius: 50%;
       background: var(--accent);
       box-shadow: 0 0 10px var(--accent);
+      animation: pulseBeat 1.8s ease-in-out infinite;
     }
-    .verified .status-pill { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
-    .already .status-pill { background: rgba(6, 182, 212, 0.14); color: #67e8f9; border-color: rgba(6, 182, 212, 0.45); }
-    .banned .status-pill { background: rgba(244, 63, 94, 0.16); color: #fda4af; border-color: rgba(244, 63, 94, 0.5); }
+    @keyframes pulseBeat {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(0.75); opacity: 0.45; }
+    }
+    .protocol-meta {
+      color: var(--dim);
+      font-weight: 600;
+    }
 
-    /* TRIPLE-RING HOLOGRAPHIC BIOMETRIC EMBLEM */
-    .emblem-stage {
+    /* OBSIDIAN GLASS VAULT CARD */
+    .vault-card {
       position: relative;
-      width: 132px;
-      height: 132px;
-      margin: 0 auto 18px;
+      background: linear-gradient(175deg, var(--card-top) 0%, var(--card-bot) 100%);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 28px 22px 24px;
+      text-align: center;
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(255, 255, 255, 0.03) inset,
+        0 0 55px var(--accent-glow);
+      transition: border-color 0.5s ease, box-shadow 0.5s ease;
+      overflow: hidden;
+    }
+
+    /* TOP LUMINOUS EDGE HIGHLIGHT */
+    .vault-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 16%;
+      right: 16%;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.85;
+      transition: background 0.5s ease;
+    }
+
+    .vault-card.verified,
+    .vault-card.already,
+    .vault-card.banned {
+      border-color: var(--accent-border);
+    }
+
+    .vault-card.banned {
+      animation: vaultShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+    }
+    @keyframes vaultShake {
+      0%, 100% { transform: translateX(0); }
+      18% { transform: translateX(-7px); }
+      36% { transform: translateX(7px); }
+      54% { transform: translateX(-4px); }
+      72% { transform: translateX(4px); }
+    }
+
+    /* STATUS CHIP */
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent-light);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 22px;
+      transition: all 0.45s ease;
+    }
+    .status-chip svg {
+      width: 13px;
+      height: 13px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* BIOMETRIC CIRCULAR SCANNER RIG */
+    .biometric-wrap {
+      position: relative;
+      width: 136px;
+      height: 136px;
+      margin: 0 auto 20px;
       display: grid;
       place-items: center;
     }
 
-    .ring-outer, .ring-mid {
+    .progress-ring {
       position: absolute;
       inset: 0;
+      width: 136px;
+      height: 136px;
+      transform: rotate(-90deg);
+    }
+    .ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.06);
+      stroke-width: 3;
+    }
+    .ring-ticks {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.12);
+      stroke-width: 1.5;
+      stroke-dasharray: 2 7;
+    }
+    .ring-fill {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      stroke-dasharray: 389.56;
+      stroke-dashoffset: 389.56;
+      transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.45s ease;
+      filter: drop-shadow(0 0 8px var(--accent-glow));
+    }
+
+    .biometric-core {
+      position: relative;
+      width: 96px;
+      height: 96px;
       border-radius: 50%;
-      pointer-events: none;
+      background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.08), rgba(6, 9, 16, 0.95));
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.65), 0 0 26px var(--accent-glow);
+      transition: border-color 0.45s ease, box-shadow 0.45s ease;
     }
-    .ring-outer {
-      border: 1.5px dashed var(--accent);
-      opacity: 0.55;
-      animation: spinSlow 14s linear infinite;
+    .vault-card.verified .biometric-core,
+    .vault-card.already .biometric-core,
+    .vault-card.banned .biometric-core {
+      border-color: var(--accent-border);
     }
-    .ring-mid {
-      inset: 11px;
-      border: 2px solid transparent;
-      border-top-color: var(--accent-2);
-      border-bottom-color: var(--accent);
-      opacity: 0.8;
-      animation: spinRev 4.2s linear infinite;
-    }
-    .card.verified .ring-outer,
-    .card.already .ring-outer { border-style: solid; opacity: 0.35; animation: none; }
-    .card.verified .ring-mid,
-    .card.already .ring-mid { animation-duration: 9s; }
-    .card.banned .ring-mid { animation-duration: 1.8s; }
 
-    @keyframes spinSlow { to { transform: rotate(360deg); } }
-    @keyframes spinRev { to { transform: rotate(-360deg); } }
-
-    .ripple-wave {
+    /* OPTICAL SCAN BEAM INSIDE CORE */
+    .scan-beam {
       position: absolute;
-      inset: 22px;
-      border-radius: 50%;
-      border: 2px solid var(--accent);
+      left: 8px;
+      right: 8px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent-light), transparent);
+      box-shadow: 0 0 12px var(--accent);
       opacity: 0;
       pointer-events: none;
+      z-index: 3;
     }
-    .card.scanning .ripple-wave { animation: rippleOut 2s ease-out infinite; }
-    .card.verified .ripple-wave,
-    .card.already .ripple-wave { animation: rippleOnce 0.9s ease-out 1; }
-    @keyframes rippleOut {
-      0% { transform: scale(0.95); opacity: 0.65; }
-      100% { transform: scale(1.65); opacity: 0; }
+    .vault-card.scanning .scan-beam {
+      opacity: 0.9;
+      animation: beamScan 1.7s ease-in-out infinite;
     }
-    @keyframes rippleOnce {
-      0% { transform: scale(0.9); opacity: 0.9; }
-      100% { transform: scale(1.85); opacity: 0; }
+    @keyframes beamScan {
+      0%, 100% { top: 18%; opacity: 0.25; }
+      50% { top: 80%; opacity: 0.95; }
     }
 
-    .emblem-core {
-      position: relative;
-      z-index: 3;
-      width: 86px;
-      height: 86px;
-      border-radius: 26px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.12), rgba(10, 14, 28, 0.9));
-      border: 1.5px solid var(--accent);
-      box-shadow: inset 0 0 24px var(--accent-glow), 0 0 30px var(--accent-glow);
-      transition: all 0.45s ease;
+    .core-icon {
+      width: 46px;
+      height: 46px;
+      display: grid;
+      place-items: center;
+      z-index: 2;
     }
-    .emblem-core svg {
+    .core-icon svg {
       width: 44px;
       height: 44px;
-      stroke: var(--accent-2);
+      stroke: var(--accent-light);
       fill: none;
-      stroke-width: 2;
+      stroke-width: 1.85;
       stroke-linecap: round;
       stroke-linejoin: round;
-      filter: drop-shadow(0 0 10px var(--accent-glow));
+      transition: stroke 0.4s ease;
     }
 
-    h1 {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 25px;
-      font-weight: 700;
-      letter-spacing: -0.3px;
-      margin-bottom: 7px;
-      background: linear-gradient(135deg, #ffffff 30%, #cbd5e1 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    .draw-path {
+      stroke-dasharray: 90;
+      stroke-dashoffset: 90;
+      animation: drawStroke 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
-    .verified h1 { background: linear-gradient(135deg, #ffffff 10%, #6ee7b7 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .already h1 { background: linear-gradient(135deg, #ffffff 10%, #67e8f9 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .banned h1 { background: linear-gradient(135deg, #ffffff 10%, #fda4af 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    @keyframes drawStroke {
+      to { stroke-dashoffset: 0; }
+    }
+
+    .pct-badge {
+      position: absolute;
+      bottom: -6px;
+      background: #0b0f1a;
+      border: 1px solid var(--accent-border);
+      color: var(--accent-light);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      z-index: 4;
+      letter-spacing: 0.5px;
+      transition: all 0.35s ease;
+    }
+
+    /* HEADING & DESCRIPTION */
+    h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.35px;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
 
     .subtitle {
       font-size: 13px;
-      color: var(--text-muted);
+      color: var(--muted);
       line-height: 1.55;
       margin-bottom: 20px;
-      padding: 0 4px;
+      padding: 0 6px;
     }
 
-    /* PROGRESS BAR WITH PERCENTAGE */
-    .loader-wrap { margin-bottom: 18px; }
-    .loader-meta {
-      display: flex;
-      justify-content: space-between;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px;
-      color: #a5b4fc;
-      margin-bottom: 6px;
-    }
-    .loader-track {
-      width: 100%;
-      height: 8px;
-      background: rgba(255, 255, 255, 0.06);
-      border-radius: 999px;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.06);
-    }
-    .loader-bar {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #6366f1, #06b6d4, #10b981);
-      box-shadow: 0 0 14px rgba(6, 182, 212, 0.7);
-      transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    /* LIVE SECURITY PIPELINE STEPS */
-    .steps-box {
-      background: var(--surface-dark);
-      border: 1px solid var(--border-soft);
-      border-radius: 16px;
-      padding: 10px 14px;
+    /* VERIFICATION TIMELINE */
+    .timeline {
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px 15px;
       margin-bottom: 16px;
       text-align: left;
     }
-    .step-row {
+
+    .tl-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 6px 0;
-      font-size: 12px;
-      color: #64748b;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      gap: 10px;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+      font-size: 12.2px;
+      color: var(--dim);
       transition: color 0.3s ease;
     }
-    .step-row:last-child { border-bottom: none; }
-    .step-row.active { color: #e2e8f0; }
-    .step-row.done { color: #6ee7b7; }
-    .step-row.fail { color: #fda4af; }
-    .step-left { display: flex; align-items: center; gap: 9px; font-weight: 600; }
-    .step-tag { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; opacity: 0.85; }
+    .tl-item:last-child { border-bottom: none; }
+    .tl-item.active { color: #e2e8f0; }
+    .tl-item.done { color: #e2e8f0; }
+    .tl-item.fail { color: #fca5a5; }
 
-    /* TELEMETRY STATS CARD */
+    .tl-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 500;
+    }
+
+    .tl-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      flex-shrink: 0;
+    }
+    .tl-icon svg {
+      width: 11px;
+      height: 11px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .tl-item.active .tl-icon {
+      border-color: var(--accent);
+      color: var(--accent-light);
+      background: var(--accent-soft);
+    }
+    .tl-item.active .tl-icon svg {
+      animation: spinUnit 1s linear infinite;
+    }
+    @keyframes spinUnit { to { transform: rotate(360deg); } }
+
+    .tl-item.done .tl-icon {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+    }
+    .tl-item.fail .tl-icon {
+      border-color: rgba(239, 68, 68, 0.5);
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+    }
+
+    .tl-status {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+    .tl-item.done .tl-status { color: #6ee7b7; }
+    .tl-item.active .tl-status { color: var(--accent-light); }
+    .tl-item.fail .tl-status { color: #fca5a5; }
+
+    /* TELEMETRY DETAILS CARD */
     .stats-card {
-      background: var(--surface-dark);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 12px 15px;
+      padding: 6px 15px;
       margin-bottom: 14px;
       display: none;
       text-align: left;
     }
-    .stat-item {
+    .stat-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      padding: 8px 0;
+      padding: 10px 0;
       border-bottom: 1px solid rgba(255, 255, 255, 0.05);
       font-size: 12.5px;
     }
-    .stat-item:last-child { border-bottom: none; }
-    .stat-label { color: #7e8ea8; font-weight: 600; display: flex; align-items: center; gap: 6px; }
-    .stat-val-wrap { display: flex; align-items: center; gap: 6px; }
-    .stat-value {
-      font-family: 'JetBrains Mono', monospace;
-      font-weight: 700;
-      color: #f1f5f9;
-      font-size: 12px;
+    .stat-row:last-child { border-bottom: none; }
+    .stat-label {
+      color: var(--muted);
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
     }
-    .copy-mini {
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+    .stat-label svg {
+      width: 14px;
+      height: 14px;
+      stroke: var(--dim);
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .stat-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .stat-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+    .val-green { color: #6ee7b7; }
+    .val-cyan { color: #7dd3fc; }
+    .val-red { color: #fca5a5; }
+
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.11);
       color: #cbd5e1;
       border-radius: 7px;
-      padding: 2px 7px;
-      font-size: 10px;
-      font-weight: 700;
+      padding: 3px 7px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      font-weight: 600;
       cursor: pointer;
+      transition: all 0.18s ease;
     }
-    .copy-mini:active { transform: scale(0.92); background: var(--accent); color: #fff; }
+    .copy-btn:active { transform: scale(0.93); background: var(--accent); color: #fff; border-color: var(--accent); }
+    .copy-btn svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2; }
 
-    /* TERMINAL CODE PANEL */
-    .code-panel {
-      background: #05070e;
-      border: 1px solid rgba(255, 255, 255, 0.1);
+    /* API PAYLOAD CONSOLE (CLEAN COLLAPSIBLE STYLE) */
+    .console-card {
+      background: #04060b;
+      border: 1px solid var(--border);
       border-radius: 16px;
       overflow: hidden;
       text-align: left;
       margin-bottom: 16px;
       display: none;
     }
-    .code-panel.green { border-color: rgba(16, 185, 129, 0.45); }
-    .code-panel.cyan { border-color: rgba(6, 182, 212, 0.45); }
-    .code-panel.red { border-color: rgba(244, 63, 94, 0.5); }
+    .console-card.green { border-color: rgba(16, 185, 129, 0.35); }
+    .console-card.cyan { border-color: rgba(14, 165, 233, 0.35); }
+    .console-card.red { border-color: rgba(239, 68, 68, 0.42); }
 
-    .code-top {
+    .console-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
       padding: 9px 13px;
-      background: rgba(255, 255, 255, 0.03);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.025);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.055);
       font-family: 'JetBrains Mono', monospace;
       font-size: 10.5px;
-      font-weight: 700;
-      color: #94a3b8;
+      font-weight: 600;
+      color: var(--muted);
     }
-    .term-dots { display: flex; align-items: center; gap: 5px; }
-    .t-dot { width: 8px; height: 8px; border-radius: 50%; }
-    .td-r { background: #fb7185; }
-    .td-y { background: #fbbf24; }
-    .td-g { background: #34d399; }
+    .console-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .console-title svg {
+      width: 13px;
+      height: 13px;
+      stroke: var(--accent-light);
+      fill: none;
+      stroke-width: 2;
+    }
+    .http-pill {
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
 
     pre {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
+      font-size: 10.8px;
       padding: 12px 14px;
-      color: #e2e8f0;
+      color: #cbd5e1;
       white-space: pre-wrap;
       word-break: break-all;
       line-height: 1.5;
-      max-height: 165px;
+      max-height: 155px;
       overflow-y: auto;
     }
-    .jk { color: #93c5fd; }
+    .jk { color: #94a3b8; }
     .js { color: #6ee7b7; }
     .jn { color: #fbbf24; }
-    .jb { color: #c084fc; }
-    pre.cyan-code .js { color: #67e8f9; }
-    pre.red-code .js { color: #fda4af; }
+    .jb { color: #93c5fd; }
+    pre.cyan-code .js { color: #7dd3fc; }
+    pre.red-code .js { color: #fca5a5; }
 
-    /* PRIMARY ACTION BUTTONS */
-    .btn-stack { display: flex; flex-direction: column; gap: 9px; }
-    .main-btn {
+    /* ACTION BUTTONS */
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .primary-btn {
       display: none;
       width: 100%;
-      padding: 15px 18px;
-      border-radius: 16px;
-      font-family: 'Space Grotesk', sans-serif;
+      padding: 14px 18px;
+      border-radius: 15px;
+      font-family: 'Outfit', sans-serif;
       font-size: 14.5px;
       font-weight: 700;
+      letter-spacing: 0.35px;
       text-decoration: none;
       color: #ffffff;
-      letter-spacing: 0.5px;
-      background: linear-gradient(135deg, #10b981, #059669);
-      box-shadow: 0 12px 28px rgba(16, 185, 129, 0.38);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 12px 28px rgba(16, 185, 129, 0.3);
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
       cursor: pointer;
-      position: relative;
-      overflow: hidden;
-      transition: transform 0.15s ease;
+      transition: transform 0.16s ease, filter 0.2s ease;
     }
-    .main-btn:active { transform: scale(0.97); }
-    .main-btn::after {
-      content: '';
-      position: absolute;
-      top: 0; left: -120%;
-      width: 60%; height: 100%;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
-      transform: skewX(-22deg);
-      animation: sheen 3.2s infinite;
+    .primary-btn:active { transform: scale(0.975); }
+    .primary-btn svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
-    @keyframes sheen {
-      0% { left: -120%; }
-      40%, 100% { left: 160%; }
+    .primary-btn.cyan-btn {
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+      box-shadow: 0 12px 28px rgba(14, 165, 233, 0.3);
     }
-    .main-btn.cyan-btn { background: linear-gradient(135deg, #06b6d4, #2563eb); box-shadow: 0 12px 28px rgba(6, 182, 212, 0.38); }
-    .main-btn.red-btn { background: linear-gradient(135deg, #f43f5e, #be123c); box-shadow: 0 12px 28px rgba(244, 63, 94, 0.4); }
+    .primary-btn.red-btn {
+      background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+      box-shadow: 0 12px 28px rgba(239, 68, 68, 0.32);
+    }
 
-    .sec-btn {
+    .ghost-btn {
       display: none;
       width: 100%;
-      padding: 12px;
+      padding: 12px 16px;
       border-radius: 14px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #cbd5e1;
-      font-family: 'Space Grotesk', sans-serif;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--muted);
+      font-family: 'Inter', sans-serif;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 600;
       cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
     }
+    .ghost-btn:active { background: rgba(255, 255, 255, 0.08); color: #fff; }
 
-    /* DOCS VIEW (WHEN OPENED WITHOUT ?userid) */
+    /* API DOCS VIEW (NO ?userid) */
     #docsView { display: none; text-align: left; }
-    .url-box {
-      background: rgba(5, 8, 18, 0.78);
-      border: 1px solid rgba(99, 102, 241, 0.25);
-      padding: 11px 13px;
+    .endpoint-box {
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
       border-radius: 14px;
+      padding: 11px 13px;
+      margin-bottom: 11px;
       font-family: 'JetBrains Mono', monospace;
       font-size: 10.5px;
       color: #cbd5e1;
-      margin-bottom: 11px;
       word-break: break-all;
       line-height: 1.5;
     }
-    .url-head {
+    .endpoint-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 4px;
-      color: #a5b4fc;
+      margin-bottom: 5px;
+      color: var(--accent-light);
       font-weight: 700;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
     }
 
-    .footer-tag {
+    /* FOOTER */
+    .vault-footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
       margin-top: 14px;
       font-family: 'JetBrains Mono', monospace;
       font-size: 10px;
-      color: #475569;
-      text-align: center;
       letter-spacing: 0.7px;
+      color: var(--dim);
+    }
+    .vault-footer svg {
+      width: 12px;
+      height: 12px;
+      stroke: var(--dim);
+      fill: none;
+      stroke-width: 2;
     }
 
     /* TOAST */
@@ -595,166 +700,186 @@
       top: 18px;
       left: 50%;
       transform: translateX(-50%) translateY(-10px);
-      background: rgba(15, 23, 42, 0.96);
-      border: 1px solid var(--accent);
-      color: #fff;
+      background: rgba(15, 20, 34, 0.96);
+      border: 1px solid var(--accent-border);
+      color: #f8fafc;
       padding: 8px 16px;
       border-radius: 999px;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 600;
       z-index: 100;
       opacity: 0;
       pointer-events: none;
       transition: all 0.25s ease;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
     }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
-  <canvas id="bgCanvas"></canvas>
-  <canvas id="fxCanvas"></canvas>
-  <div class="ambient-orb orb-1"></div>
-  <div class="ambient-orb orb-2"></div>
-  <div class="cyber-grid"></div>
-  <div id="toast">Copied!</div>
+  <div class="ambient-layer">
+    <div class="dot-matrix"></div>
+    <div class="aura aura-top"></div>
+    <div class="aura aura-bottom"></div>
+  </div>
+  <div id="toast">Copied to clipboard</div>
 
-  <div class="wrapper">
-    <div class="hud-header">
-      <div class="hud-brand">
-        <span class="hud-live-dot"></span>
+  <div class="shell">
+    <div class="top-strip">
+      <div class="brand-tag">
+        <span class="pulse-dot"></span>
         <span>SHIELD PROTOCOL v6</span>
       </div>
-      <span>1-USER • 1-DEVICE</span>
+      <span class="protocol-meta">TLS 1.3 · 1:1 LOCK</span>
     </div>
 
-    <div class="card-frame">
-      <div id="card" class="card scanning">
-        <div class="corner c-tl"></div>
-        <div class="corner c-tr"></div>
-        <div class="corner c-bl"></div>
-        <div class="corner c-br"></div>
-        <div class="laser-sweep"></div>
+    <div id="card" class="vault-card scanning">
+      <div class="status-chip">
+        <span id="chipIcon">
+          <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </span>
+        <span id="badgeText">DEVICE SECURITY CHECK</span>
+      </div>
 
-        <div class="status-pill">
-          <span class="dot"></span>
-          <span id="badgeText">DEVICE SECURITY CHECK</span>
-        </div>
+      <div class="biometric-wrap">
+        <svg class="progress-ring" viewBox="0 0 136 136">
+          <circle class="ring-bg" cx="68" cy="68" r="62"></circle>
+          <circle class="ring-ticks" cx="68" cy="68" r="54"></circle>
+          <circle class="ring-fill" id="ringFill" cx="68" cy="68" r="62"></circle>
+        </svg>
 
-        <div class="emblem-stage">
-          <div class="ring-outer"></div>
-          <div class="ring-mid"></div>
-          <div class="ripple-wave"></div>
-          <div class="emblem-core" id="iconBox">
-            <!-- Biometric Shield SVG -->
+        <div class="biometric-core">
+          <div class="scan-beam"></div>
+          <div class="core-icon" id="iconBox">
+            <!-- Biometric Fingerprint SVG -->
             <svg viewBox="0 0 24 24">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-              <path d="M9 12a3 3 0 0 1 6 0v2"/>
-              <path d="M12 11v4"/>
+              <path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/>
+              <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+              <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+              <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+              <path d="M15 22v-4a3 3 0 0 0-3-3v0a3 3 0 0 0-3 3v.5"/>
+              <path d="M12 12v3"/>
+              <path d="M18 16.5c0 1.5-.3 3.5-1 5.5"/>
+              <path d="M22 12c0 2.5-.5 5-1.5 7.5"/>
             </svg>
           </div>
         </div>
 
-        <h1 id="titleText">Scanning Device...</h1>
-        <p class="subtitle" id="subText">Analyzing hardware signature &amp; single-account security lock.</p>
+        <div class="pct-badge" id="pctBadge">0%</div>
+      </div>
 
-        <div class="loader-wrap" id="loaderBox">
-          <div class="loader-meta">
-            <span id="loaderLabel">INITIALIZING SHIELD...</span>
-            <span id="loaderPct">0%</span>
-          </div>
-          <div class="loader-track">
-            <div class="loader-bar" id="loaderBar"></div>
-          </div>
+      <h1 id="titleText">Verifying Device</h1>
+      <p class="subtitle" id="subText">Running hardware signature check and single-account policy lock.</p>
+
+      <div class="timeline" id="timelineBox">
+        <div class="tl-item active" id="tl1">
+          <span class="tl-left">
+            <span class="tl-icon" id="tl1Ico">
+              <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+            </span>
+            <span>Hardware Fingerprint Hash</span>
+          </span>
+          <span class="tl-status" id="tl1Tag">SCANNING</span>
         </div>
 
-        <div class="steps-box" id="stepsBox">
-          <div class="step-row active" id="st1">
-            <span class="step-left"><span id="st1Ico">◎</span> Hardware Fingerprint Hash</span>
-            <span class="step-tag" id="st1Tag">SCANNING</span>
-          </div>
-          <div class="step-row" id="st2">
-            <span class="step-left"><span id="st2Ico">○</span> Single-Device Policy Check</span>
-            <span class="step-tag" id="st2Tag">WAITING</span>
-          </div>
-          <div class="step-row" id="st3">
-            <span class="step-left"><span id="st3Ico">○</span> Cloud Token Handshake</span>
-            <span class="step-tag" id="st3Tag">WAITING</span>
-          </div>
+        <div class="tl-item" id="tl2">
+          <span class="tl-left">
+            <span class="tl-icon" id="tl2Ico">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg>
+            </span>
+            <span>Single-Device Policy Check</span>
+          </span>
+          <span class="tl-status" id="tl2Tag">PENDING</span>
         </div>
 
-        <div class="stats-card" id="statsCard"></div>
-
-        <div class="code-panel" id="apiPanel">
-          <div class="code-top">
-            <div class="term-dots">
-              <span class="t-dot td-r"></span>
-              <span class="t-dot td-y"></span>
-              <span class="t-dot td-g"></span>
-              <span style="margin-left:6px;">LIVE API OUTPUT</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span id="httpTag">HTTP 200</span>
-              <button type="button" class="copy-mini" onclick="copyText(lastApiJsonStr, 'API JSON copied!')">COPY</button>
-            </div>
-          </div>
-          <pre id="apiCode"></pre>
+        <div class="tl-item" id="tl3">
+          <span class="tl-left">
+            <span class="tl-icon" id="tl3Ico">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg>
+            </span>
+            <span>Encrypted Cloud Handshake</span>
+          </span>
+          <span class="tl-status" id="tl3Tag">PENDING</span>
         </div>
+      </div>
 
-        <div id="docsView">
-          <div class="url-box">
-            <div class="url-head">
-              <span>🔗 Verification Link</span>
-              <button type="button" class="copy-mini" onclick="copyText('https://verification-sigma-flax.vercel.app/?userid=7335163273&bot=Kumar_api_bot', 'Verification Link copied!')">COPY</button>
-            </div>
-            https://verification-sigma-flax.vercel.app/?userid=7335163273&amp;bot=Kumar_api_bot
-          </div>
+      <div class="stats-card" id="statsCard"></div>
 
-          <div class="url-box">
-            <div class="url-head">
-              <span>📡 API Check Endpoint</span>
-              <button type="button" class="copy-mini" onclick="copyText('https://verification-sigma-flax.vercel.app/api/verify?userid=7335163273&bot=Kumar_api_bot', 'API Endpoint copied!')">COPY</button>
-            </div>
-            https://verification-sigma-flax.vercel.app/api/verify?userid=7335163273&amp;bot=Kumar_api_bot
-          </div>
-
-          <div class="code-panel green" style="display:block;">
-            <div class="code-top">
-              <span style="color:#34d399;">✅ 1. SUCCESSFULLY VERIFIED</span>
-              <span style="color:#34d399;">200 OK</span>
-            </div>
-            <pre id="docSuccess"></pre>
-          </div>
-
-          <div class="code-panel cyan" style="display:block;">
-            <div class="code-top">
-              <span style="color:#22d3ee;">🛡️ 2. ALREADY VERIFIED (SAME USER)</span>
-              <span style="color:#22d3ee;">200 OK</span>
-            </div>
-            <pre class="cyan-code" id="docAlready"></pre>
-          </div>
-
-          <div class="code-panel red" style="display:block;">
-            <div class="code-top">
-              <span style="color:#fb7185;">🚫 3. FAILED / DIRECT BANNED (2ND USER)</span>
-              <span style="color:#fb7185;">403 BANNED</span>
-            </div>
-            <pre class="red-code" id="docBanned"></pre>
+      <div class="console-card" id="apiPanel">
+        <div class="console-head">
+          <span class="console-title">
+            <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            <span>LIVE API RESPONSE</span>
+          </span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="http-pill" id="httpTag">HTTP 200</span>
+            <button type="button" class="copy-btn" onclick="copyText(lastApiJsonStr, 'API JSON copied')">
+              <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              COPY
+            </button>
           </div>
         </div>
+        <pre id="apiCode"></pre>
+      </div>
 
-        <div class="btn-stack">
-          <a href="#" id="botButton" class="main-btn">🚀 RETURN TO BOT</a>
-          <button type="button" id="closeMiniBtn" class="sec-btn" onclick="closeMiniApp()">✕ Close Verification Window</button>
+      <div id="docsView">
+        <div class="endpoint-box">
+          <div class="endpoint-head">
+            <span>Verification URL</span>
+            <button type="button" class="copy-btn" onclick="copyText('https://verification-sigma-flax.vercel.app/?userid=7335163273&bot=Kumar_api_bot', 'Verification URL copied')">COPY</button>
+          </div>
+          https://verification-sigma-flax.vercel.app/?userid=7335163273&amp;bot=Kumar_api_bot
         </div>
+
+        <div class="endpoint-box">
+          <div class="endpoint-head">
+            <span>API Status Endpoint</span>
+            <button type="button" class="copy-btn" onclick="copyText('https://verification-sigma-flax.vercel.app/api/verify?userid=7335163273&bot=Kumar_api_bot', 'API Endpoint copied')">COPY</button>
+          </div>
+          https://verification-sigma-flax.vercel.app/api/verify?userid=7335163273&amp;bot=Kumar_api_bot
+        </div>
+
+        <div class="console-card green" style="display:block;">
+          <div class="console-head">
+            <span style="color:#6ee7b7;">01 · VERIFIED</span>
+            <span style="color:#6ee7b7;">200 OK</span>
+          </div>
+          <pre id="docSuccess"></pre>
+        </div>
+
+        <div class="console-card cyan" style="display:block;">
+          <div class="console-head">
+            <span style="color:#7dd3fc;">02 · ALREADY VERIFIED</span>
+            <span style="color:#7dd3fc;">200 OK</span>
+          </div>
+          <pre class="cyan-code" id="docAlready"></pre>
+        </div>
+
+        <div class="console-card red" style="display:block;">
+          <div class="console-head">
+            <span style="color:#fca5a5;">03 · DIRECT BANNED (2ND USER)</span>
+            <span style="color:#fca5a5;">403 FORBIDDEN</span>
+          </div>
+          <pre class="red-code" id="docBanned"></pre>
+        </div>
+      </div>
+
+      <div class="actions">
+        <a href="#" id="botButton" class="primary-btn">
+          <span id="botBtnLabel">Return to Bot</span>
+          <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </a>
+        <button type="button" id="closeMiniBtn" class="ghost-btn" onclick="closeMiniApp()">Close Verification Window</button>
       </div>
     </div>
 
-    <div class="footer-tag">END-TO-END HARDWARE BINDING • ZERO-TRUST ANTI-CHEAT</div>
+    <div class="vault-footer">
+      <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <span>HARDWARE-LOCKED ANTI-CHEAT GATEWAY</span>
+    </div>
   </div>
 
   <script>
-    // Safe Telegram Mini App enhancement (works equally well in normal browser)
     const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
     if (tg) {
       try { tg.ready(); tg.expand(); } catch (e) {}
@@ -787,7 +912,7 @@
     function copyText(text, label) {
       if (!text) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast(label || 'Copied!'));
+        navigator.clipboard.writeText(text).then(() => showToast(label || 'Copied'));
       } else {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -795,7 +920,7 @@
         ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
-        showToast(label || 'Copied!');
+        showToast(label || 'Copied');
       }
       triggerHaptic('light');
     }
@@ -818,115 +943,41 @@
       );
     }
 
-    // SVG Icons for each state
-    const ICONS = {
-      verified: `<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>`,
-      already: `<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/><path d="M12 14v2"/></svg>`,
-      banned: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>`,
-      gateway: `<svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
-      error: `<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
+    const SVG = {
+      spinner: `<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`,
+      checkSmall: `<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>`,
+      crossSmall: `<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+      verified: `<svg viewBox="0 0 24 24"><path class="draw-path" d="M20 6L9 17l-5-5"/></svg>`,
+      already: `<svg viewBox="0 0 24 24"><path class="draw-path" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path class="draw-path" d="M9 12l2 2 4-4"/></svg>`,
+      banned: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path class="draw-path" d="M15 9l-6 6"/><path class="draw-path" d="M9 9l6 6"/></svg>`,
+      gateway: `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="7" y1="17" x2="7.01" y2="17"/></svg>`,
+      error: `<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+      chipCheck: `<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>`,
+      chipBan: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>`,
+      icoBot: `<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 2v6"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/></svg>`,
+      icoUser: `<svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+      icoDevice: `<svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`,
+      icoShield: `<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+      icoCopy: `<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`
     };
 
-    // ========================================================================
-    // 60FPS NEURAL CYBER BACKGROUND CANVAS
-    // ========================================================================
-    let bgThemeColor = '99, 102, 241';
-    (function initNeuralBg() {
-      const cv = document.getElementById('bgCanvas');
-      const ctx = cv.getContext('2d');
-      let W = 0, H = 0;
-      const pts = [];
-      function resize() {
-        W = cv.width = window.innerWidth;
-        H = cv.height = window.innerHeight;
-      }
-      window.addEventListener('resize', resize);
-      resize();
-      for (let i = 0; i < 34; i++) {
-        pts.push({
-          x: Math.random() * W,
-          y: Math.random() * H,
-          vx: (Math.random() - 0.5) * 0.45,
-          vy: (Math.random() - 0.5) * 0.45,
-          r: 1.3 + Math.random() * 1.6
-        });
-      }
-      function draw() {
-        ctx.clearRect(0, 0, W, H);
-        for (let i = 0; i < pts.length; i++) {
-          const p = pts[i];
-          p.x += p.vx; p.y += p.vy;
-          if (p.x < 0 || p.x > W) p.vx *= -1;
-          if (p.y < 0 || p.y > H) p.vy *= -1;
-
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${bgThemeColor}, 0.55)`;
-          ctx.fill();
-
-          for (let j = i + 1; j < pts.length; j++) {
-            const q = pts[j];
-            const dist = Math.hypot(p.x - q.x, p.y - q.y);
-            if (dist < 115) {
-              ctx.beginPath();
-              ctx.moveTo(p.x, p.y);
-              ctx.lineTo(q.x, q.y);
-              ctx.strokeStyle = `rgba(${bgThemeColor}, ${(1 - dist / 115) * 0.22})`;
-              ctx.lineWidth = 1;
-              ctx.stroke();
-            }
-          }
-        }
-        requestAnimationFrame(draw);
-      }
-      draw();
-    })();
-
-    // CONFETTI BURST ON SUCCESSFUL VERIFICATION
-    function launchVerifyConfetti(palette) {
-      const cv = document.getElementById('fxCanvas');
-      const ctx = cv.getContext('2d');
-      cv.width = window.innerWidth;
-      cv.height = window.innerHeight;
-      let pieces = [];
-      for (let i = 0; i < 55; i++) {
-        pieces.push({
-          x: cv.width / 2 + (Math.random() - 0.5) * 100,
-          y: cv.height * 0.34,
-          vx: (Math.random() - 0.5) * 9.5,
-          vy: -Math.random() * 9 - 2,
-          size: 4 + Math.random() * 5,
-          rot: Math.random() * 6,
-          vr: (Math.random() - 0.5) * 0.26,
-          c: palette[i % palette.length],
-          life: 1
-        });
-      }
-      function tick() {
-        ctx.clearRect(0, 0, cv.width, cv.height);
-        pieces = pieces.filter((p) => p.life > 0.03);
-        for (const p of pieces) {
-          p.x += p.vx; p.y += p.vy; p.vy += 0.26; p.rot += p.vr; p.life -= 0.017;
-          ctx.save();
-          ctx.globalAlpha = p.life;
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.rot);
-          ctx.fillStyle = p.c;
-          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
-          ctx.restore();
-        }
-        if (pieces.length) requestAnimationFrame(tick);
-        else ctx.clearRect(0, 0, cv.width, cv.height);
-      }
-      tick();
+    const RING_CIRC = 2 * Math.PI * 62; // ~389.56
+    function setProgress(pct, label) {
+      const fill = document.getElementById('ringFill');
+      const badge = document.getElementById('pctBadge');
+      const clamped = Math.max(0, Math.min(100, pct));
+      fill.style.strokeDashoffset = (RING_CIRC * (1 - clamped / 100)).toFixed(2);
+      badge.innerText = label || (clamped + '%');
     }
 
-    function setStepState(num, status, tagText) {
-      const row = document.getElementById('st' + num);
-      const ico = document.getElementById('st' + num + 'Ico');
-      const tag = document.getElementById('st' + num + 'Tag');
-      row.className = 'step-row ' + status;
-      ico.innerText = status === 'done' ? '✓' : status === 'fail' ? '✕' : status === 'active' ? '◎' : '○';
+    function setTimeline(idx, state, tagText) {
+      const row = document.getElementById('tl' + idx);
+      const ico = document.getElementById('tl' + idx + 'Ico');
+      const tag = document.getElementById('tl' + idx + 'Tag');
+      row.className = 'tl-item ' + state;
+      if (state === 'active') ico.innerHTML = SVG.spinner;
+      else if (state === 'done') ico.innerHTML = SVG.checkSmall;
+      else if (state === 'fail') ico.innerHTML = SVG.crossSmall;
       tag.innerText = tagText;
     }
 
@@ -964,34 +1015,31 @@
       const botName = (params.get('bot') || 'Kumar_api_bot').replace('@', '').trim();
 
       const card = document.getElementById('card');
+      const chipIcon = document.getElementById('chipIcon');
       const badgeText = document.getElementById('badgeText');
       const iconBox = document.getElementById('iconBox');
       const titleText = document.getElementById('titleText');
       const subText = document.getElementById('subText');
-      const loaderBox = document.getElementById('loaderBox');
-      const loaderBar = document.getElementById('loaderBar');
-      const loaderPct = document.getElementById('loaderPct');
-      const loaderLabel = document.getElementById('loaderLabel');
-      const stepsBox = document.getElementById('stepsBox');
+      const timelineBox = document.getElementById('timelineBox');
       const statsCard = document.getElementById('statsCard');
       const apiPanel = document.getElementById('apiPanel');
       const apiCode = document.getElementById('apiCode');
       const httpTag = document.getElementById('httpTag');
       const botButton = document.getElementById('botButton');
+      const botBtnLabel = document.getElementById('botBtnLabel');
       const closeMiniBtn = document.getElementById('closeMiniBtn');
       const docsView = document.getElementById('docsView');
 
       // Jar website direct open keli (without ?userid)
       if (!userId) {
-        loaderBox.style.display = 'none';
-        stepsBox.style.display = 'none';
-        card.className = 'card already';
+        timelineBox.style.display = 'none';
         document.body.className = 'state-already';
-        bgThemeColor = '6, 182, 212';
+        card.className = 'vault-card already';
+        setProgress(100, 'READY');
         badgeText.innerText = 'API GATEWAY ACTIVE';
-        iconBox.innerHTML = ICONS.gateway;
-        titleText.innerText = 'Verification API Ready';
-        subText.innerText = 'Below are the live API responses for Verified, Already Verified, and Banned states:';
+        iconBox.innerHTML = SVG.gateway;
+        titleText.innerText = 'Verification Gateway';
+        subText.innerText = 'Reference API outputs for Verified, Already Verified, and Direct Banned states.';
         docsView.style.display = 'block';
 
         document.getElementById('docSuccess').innerHTML = highlightJson({
@@ -1018,25 +1066,19 @@
         return;
       }
 
-      loaderBar.style.width = '38%';
-      loaderPct.innerText = '38%';
-      loaderLabel.innerText = 'GENERATING ENTROPY...';
-      await sleep(240);
-      setStepState(1, 'done', 'LOCKED');
-      setStepState(2, 'active', 'VERIFYING');
+      // Smooth Normal Pacing (~1.5s total visual scan)
+      setProgress(22);
+      await sleep(460);
+      setTimeline(1, 'done', 'PASSED');
+      setTimeline(2, 'active', 'CHECKING');
+      setProgress(58);
+      subText.innerText = 'Validating single-account hardware lock policy...';
 
-      subText.innerText = 'Checking single-account security policy...';
-      loaderBar.style.width = '82%';
-      loaderPct.innerText = '82%';
-      loaderLabel.innerText = 'CHECKING DEVICE POLICY...';
-      await sleep(280);
-      setStepState(2, 'done', 'CHECKED');
-      setStepState(3, 'active', 'SYNCING');
-
-      loaderBar.style.width = '100%';
-      loaderPct.innerText = '100%';
-      loaderLabel.innerText = 'FINALIZING HANDSHAKE...';
-      await sleep(180);
+      await sleep(520);
+      setTimeline(2, 'done', 'PASSED');
+      setTimeline(3, 'active', 'SYNCING');
+      setProgress(88);
+      subText.innerText = 'Completing encrypted handshake with server...';
 
       let deviceId = localStorage.getItem('shield_device_v6');
       if (!deviceId) {
@@ -1049,16 +1091,19 @@
       const savedOwner = localStorage.getItem(ownerKey);
 
       try {
-        const response = await fetch('/api/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userid: userId,
-            bot: cleanBot,
-            deviceId: deviceId,
-            previousUser: (savedOwner && savedOwner !== 'null' && savedOwner !== 'undefined') ? savedOwner : ''
-          })
-        });
+        const [response] = await Promise.all([
+          fetch('/api/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userid: userId,
+              bot: cleanBot,
+              deviceId: deviceId,
+              previousUser: (savedOwner && savedOwner !== 'null' && savedOwner !== 'undefined') ? savedOwner : ''
+            })
+          }),
+          sleep(460)
+        ]);
 
         let data = await response.json();
 
@@ -1085,10 +1130,9 @@
           };
         }
 
-        loaderBox.style.display = 'none';
         statsCard.style.display = 'block';
         apiPanel.style.display = 'block';
-        botButton.style.display = 'block';
+        botButton.style.display = 'inline-flex';
         botButton.href = `https://t.me/${botName}`;
         if (tg && tg.initData) closeMiniBtn.style.display = 'block';
 
@@ -1100,94 +1144,95 @@
           (data.status === 'banned' || data.banned === true) &&
           String(data.first_userid) !== String(data.current_userid)
         ) {
-          setStepState(3, 'fail', 'BLOCKED');
+          setTimeline(3, 'fail', 'BLOCKED');
+          setProgress(100, 'BLOCKED');
           document.body.className = 'state-banned';
-          bgThemeColor = '244, 63, 94';
-          card.className = 'card banned';
-          apiPanel.className = 'code-panel red';
+          card.className = 'vault-card banned';
+          apiPanel.className = 'console-card red';
           apiCode.className = 'red-code';
-          badgeText.innerText = 'DIRECT BANNED 🚫';
-          iconBox.innerHTML = ICONS.banned;
-          titleText.innerText = 'Device Banned!';
-          subText.innerText = '2 different accounts detected on the same device for this bot!';
-          httpTag.innerText = 'HTTP 403 BANNED';
-          httpTag.style.color = '#fb7185';
+          chipIcon.innerHTML = SVG.chipBan;
+          badgeText.innerText = 'ACCESS DENIED · BANNED';
+          iconBox.innerHTML = SVG.banned;
+          titleText.innerText = 'Device Banned';
+          subText.innerText = 'Multiple accounts detected on this device for the same bot.';
+          httpTag.innerText = 'HTTP 403';
+          httpTag.style.color = '#fca5a5';
           triggerHaptic('error');
 
-          botButton.className = 'main-btn red-btn';
-          botButton.innerText = '🚫 BANNED ON @' + botName;
+          botButton.className = 'primary-btn red-btn';
+          botBtnLabel.innerText = 'Banned on @' + botName;
 
           statsCard.innerHTML = `
-            <div class="stat-item"><span class="stat-label">🤖 Bot</span><span class="stat-value">@${escHtml(botName)}</span></div>
-            <div class="stat-item"><span class="stat-label">✅ 1st User (Safe)</span><span class="stat-value" style="color:#34d399">${escHtml(data.first_userid)}</span></div>
-            <div class="stat-item"><span class="stat-label">🚫 2nd User (Banned)</span><span class="stat-value" style="color:#fb7185">${escHtml(data.current_userid)}</span></div>
-            <div class="stat-item"><span class="stat-label">📱 Device ID</span><span class="stat-val-wrap"><span class="stat-value">${escHtml(deviceId)}</span><button type="button" class="copy-mini" onclick="copyText('${escHtml(deviceId)}','Device ID copied!')">COPY</button></span></div>
-            <div class="stat-item"><span class="stat-label">🔒 Status</span><span class="stat-value" style="color:#fb7185">DIRECT BANNED 🚫</span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoBot} Bot</span><span class="stat-val">@${escHtml(botName)}</span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoUser} Primary User</span><span class="stat-val val-green">${escHtml(data.first_userid)}</span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoUser} Blocked User</span><span class="stat-val val-red">${escHtml(data.current_userid)}</span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoDevice} Device ID</span><span class="stat-right"><span class="stat-val">${escHtml(deviceId)}</span><button type="button" class="copy-btn" onclick="copyText('${escHtml(deviceId)}','Device ID copied')">${SVG.icoCopy}</button></span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoShield} Status</span><span class="stat-val val-red">DIRECT BANNED</span></div>
           `;
         }
         // 2. ALREADY VERIFIED (Same 1st User parat aala)
         else if (data.status === 'already_verified') {
           if (!savedOwner) localStorage.setItem(ownerKey, userId);
-          setStepState(3, 'done', 'VERIFIED');
+          setTimeline(3, 'done', 'VERIFIED');
+          setProgress(100, 'LOCKED');
           document.body.className = 'state-already';
-          bgThemeColor = '6, 182, 212';
-          card.className = 'card already';
-          apiPanel.className = 'code-panel cyan';
+          card.className = 'vault-card already';
+          apiPanel.className = 'console-card cyan';
           apiCode.className = 'cyan-code';
-          badgeText.innerText = 'ALREADY VERIFIED ✅';
-          iconBox.innerHTML = ICONS.already;
-          titleText.innerText = 'Already Verified!';
-          subText.innerText = 'Your account is already verified on this device. You can continue using the bot!';
+          chipIcon.innerHTML = SVG.chipCheck;
+          badgeText.innerText = 'ALREADY VERIFIED';
+          iconBox.innerHTML = SVG.already;
+          titleText.innerText = 'Already Verified';
+          subText.innerText = 'Your primary account is already bound to this device. Access granted.';
           httpTag.innerText = 'HTTP 200 OK';
-          httpTag.style.color = '#22d3ee';
+          httpTag.style.color = '#7dd3fc';
           triggerHaptic('success');
-          launchVerifyConfetti(['#06b6d4', '#38bdf8', '#818cf8', '#ffffff']);
 
-          botButton.className = 'main-btn cyan-btn';
-          botButton.innerText = '🚀 CONTINUE TO @' + botName;
+          botButton.className = 'primary-btn cyan-btn';
+          botBtnLabel.innerText = 'Continue to @' + botName;
 
           statsCard.innerHTML = `
-            <div class="stat-item"><span class="stat-label">🤖 Bot</span><span class="stat-value">@${escHtml(botName)}</span></div>
-            <div class="stat-item"><span class="stat-label">🆔 User ID</span><span class="stat-value">${escHtml(userId)}</span></div>
-            <div class="stat-item"><span class="stat-label">📱 Device ID</span><span class="stat-val-wrap"><span class="stat-value">${escHtml(deviceId)}</span><button type="button" class="copy-mini" onclick="copyText('${escHtml(deviceId)}','Device ID copied!')">COPY</button></span></div>
-            <div class="stat-item"><span class="stat-label">🛡️ Status</span><span class="stat-value" style="color:#22d3ee">ALREADY VERIFIED ✅</span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoBot} Bot</span><span class="stat-val">@${escHtml(botName)}</span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoUser} User ID</span><span class="stat-val">${escHtml(userId)}</span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoDevice} Device ID</span><span class="stat-right"><span class="stat-val">${escHtml(deviceId)}</span><button type="button" class="copy-btn" onclick="copyText('${escHtml(deviceId)}','Device ID copied')">${SVG.icoCopy}</button></span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoShield} Status</span><span class="stat-val val-cyan">ALREADY VERIFIED</span></div>
           `;
         }
         // 3. FIRST TIME VERIFIED
         else {
           if (!savedOwner) localStorage.setItem(ownerKey, userId);
-          setStepState(3, 'done', 'VERIFIED');
+          setTimeline(3, 'done', 'VERIFIED');
+          setProgress(100, 'VERIFIED');
           document.body.className = 'state-verified';
-          bgThemeColor = '16, 185, 129';
-          card.className = 'card verified';
-          apiPanel.className = 'code-panel green';
-          badgeText.innerText = 'VERIFICATION COMPLETE ✅';
-          iconBox.innerHTML = ICONS.verified;
-          titleText.innerText = 'Successfully Verified!';
-          subText.innerText = 'Your device has been verified and locked to your primary account.';
+          card.className = 'vault-card verified';
+          apiPanel.className = 'console-card green';
+          chipIcon.innerHTML = SVG.chipCheck;
+          badgeText.innerText = 'VERIFICATION COMPLETE';
+          iconBox.innerHTML = SVG.verified;
+          titleText.innerText = 'Device Verified';
+          subText.innerText = 'Your hardware signature has been locked to your primary account.';
           httpTag.innerText = 'HTTP 200 OK';
-          httpTag.style.color = '#34d399';
+          httpTag.style.color = '#6ee7b7';
           triggerHaptic('success');
-          launchVerifyConfetti(['#10b981', '#34d399', '#06b6d4', '#fbbf24']);
 
-          botButton.className = 'main-btn';
-          botButton.innerText = '🚀 CONTINUE TO @' + botName;
+          botButton.className = 'primary-btn';
+          botBtnLabel.innerText = 'Continue to @' + botName;
 
           statsCard.innerHTML = `
-            <div class="stat-item"><span class="stat-label">🤖 Bot</span><span class="stat-value">@${escHtml(botName)}</span></div>
-            <div class="stat-item"><span class="stat-label">🆔 User ID</span><span class="stat-value">${escHtml(userId)}</span></div>
-            <div class="stat-item"><span class="stat-label">📱 Device ID</span><span class="stat-val-wrap"><span class="stat-value">${escHtml(deviceId)}</span><button type="button" class="copy-mini" onclick="copyText('${escHtml(deviceId)}','Device ID copied!')">COPY</button></span></div>
-            <div class="stat-item"><span class="stat-label">🛡️ Status</span><span class="stat-value" style="color:#34d399">VERIFIED ✅</span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoBot} Bot</span><span class="stat-val">@${escHtml(botName)}</span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoUser} User ID</span><span class="stat-val">${escHtml(userId)}</span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoDevice} Device ID</span><span class="stat-right"><span class="stat-val">${escHtml(deviceId)}</span><button type="button" class="copy-btn" onclick="copyText('${escHtml(deviceId)}','Device ID copied')">${SVG.icoCopy}</button></span></div>
+            <div class="stat-row"><span class="stat-label">${SVG.icoShield} Status</span><span class="stat-val val-green">VERIFIED</span></div>
           `;
         }
       } catch (err) {
-        setStepState(3, 'fail', 'ERROR');
+        setTimeline(3, 'fail', 'ERROR');
+        setProgress(100, 'ERROR');
         document.body.className = 'state-banned';
-        bgThemeColor = '244, 63, 94';
-        card.className = 'card banned';
-        loaderBox.style.display = 'none';
+        card.className = 'vault-card banned';
+        chipIcon.innerHTML = SVG.chipBan;
         badgeText.innerText = 'NETWORK ERROR';
-        iconBox.innerHTML = ICONS.error;
+        iconBox.innerHTML = SVG.error;
         titleText.innerText = 'Connection Error';
         subText.innerText = err.message;
         triggerHaptic('error');
