@@ -2,278 +2,937 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Device Security Verification</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Shield Protocol v6 — Device Security Verification</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap');
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-deep: #03050c;
+      --accent: #6366f1;
+      --accent-2: #06b6d4;
+      --accent-glow: rgba(99, 102, 241, 0.45);
+      --surface: rgba(11, 15, 28, 0.88);
+      --surface-dark: rgba(5, 8, 17, 0.82);
+      --border-soft: rgba(255, 255, 255, 0.09);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    body.state-verified {
+      --accent: #10b981;
+      --accent-2: #34d399;
+      --accent-glow: rgba(16, 185, 129, 0.5);
+    }
+    body.state-already {
+      --accent: #06b6d4;
+      --accent-2: #3b82f6;
+      --accent-glow: rgba(6, 182, 212, 0.5);
+    }
+    body.state-banned {
+      --accent: #f43f5e;
+      --accent-2: #e11d48;
+      --accent-glow: rgba(244, 63, 94, 0.58);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     body {
       font-family: 'Plus Jakarta Sans', sans-serif;
-      background-color: #040509;
-      color: #f8fafc;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
       min-height: 100vh;
       display: flex;
       justify-content: center;
       align-items: center;
-      padding: 18px;
+      padding: 16px;
       position: relative;
       overflow-x: hidden;
+      transition: background-color 0.5s ease;
     }
 
-    body::before, body::after {
-      content: '';
+    /* LIVE BACKGROUND CANVASES */
+    #bgCanvas, #fxCanvas {
       position: fixed;
-      width: 320px;
-      height: 320px;
-      border-radius: 50%;
-      filter: blur(95px);
-      z-index: 0;
-      opacity: 0.45;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       pointer-events: none;
     }
-    body::before { top: -80px; left: -80px; background: #6366f1; }
-    body::after { bottom: -80px; right: -80px; background: #06b6d4; }
+    #bgCanvas { z-index: 0; }
+    #fxCanvas { z-index: 30; }
 
-    .wrapper { width: 100%; max-width: 440px; z-index: 1; }
+    /* AMBIENT NEON ORBS */
+    .ambient-orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(110px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.42;
+      transition: background 0.6s ease;
+    }
+    .orb-1 { width: 340px; height: 340px; top: -110px; left: -100px; background: var(--accent); animation: orbFloat 9s ease-in-out infinite alternate; }
+    .orb-2 { width: 320px; height: 320px; bottom: -110px; right: -90px; background: var(--accent-2); animation: orbFloat 11s ease-in-out infinite alternate-reverse; }
+
+    @keyframes orbFloat {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(24px, 18px) scale(1.12); }
+    }
+
+    /* CYBER GRID OVERLAY */
+    .cyber-grid {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: radial-gradient(circle at center, black 35%, transparent 90%);
+      -webkit-mask-image: radial-gradient(circle at center, black 35%, transparent 90%);
+    }
+
+    /* MAIN WRAPPER & ROTATING CONIC BORDER FRAME */
+    .wrapper {
+      width: 100%;
+      max-width: 448px;
+      position: relative;
+      z-index: 5;
+    }
+
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 8px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.9px;
+      color: var(--text-muted);
+    }
+    .hud-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+    .hud-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: blinkPulse 1.4s infinite;
+    }
+    @keyframes blinkPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .card-frame {
+      position: relative;
+      padding: 1.8px;
+      border-radius: 32px;
+      overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85), 0 0 48px var(--accent-glow);
+      transition: box-shadow 0.5s ease;
+    }
+
+    .card-frame::before {
+      content: '';
+      position: absolute;
+      inset: -60%;
+      background: conic-gradient(
+        from 0deg,
+        transparent 0deg,
+        var(--accent) 70deg,
+        var(--accent-2) 130deg,
+        transparent 190deg,
+        transparent 360deg
+      );
+      animation: spinBorder 5.5s linear infinite;
+      z-index: 0;
+    }
+    @keyframes spinBorder {
+      to { transform: rotate(360deg); }
+    }
 
     .card {
-      background: linear-gradient(165deg, rgba(22, 24, 38, 0.92), rgba(9, 10, 18, 0.96));
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 30px;
-      padding: 32px 24px;
-      text-align: center;
-      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.85);
-      transition: all 0.4s ease;
       position: relative;
+      z-index: 1;
+      background: linear-gradient(168deg, rgba(17, 22, 40, 0.94) 0%, rgba(7, 10, 20, 0.98) 100%);
+      backdrop-filter: blur(26px);
+      -webkit-backdrop-filter: blur(26px);
+      border-radius: 30.5px;
+      padding: 28px 22px 24px;
+      text-align: center;
       overflow: hidden;
     }
 
-    .card.scanning { border-color: rgba(99, 102, 241, 0.5); box-shadow: 0 20px 55px rgba(99, 102, 241, 0.22); }
-    .card.verified { border-color: rgba(16, 185, 129, 0.7); box-shadow: 0 20px 60px rgba(16, 185, 129, 0.3); }
-    .card.already { border-color: rgba(6, 182, 212, 0.7); box-shadow: 0 20px 60px rgba(6, 182, 212, 0.3); }
-    .card.banned {
-      border-color: rgba(244, 63, 94, 0.8);
-      box-shadow: 0 20px 60px rgba(244, 63, 94, 0.38);
-      animation: shakeAlert 0.45s ease;
+    /* HUD CORNER BRACKETS */
+    .corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: var(--accent);
+      opacity: 0.65;
+      pointer-events: none;
+      transition: border-color 0.4s ease;
+    }
+    .c-tl { top: 14px; left: 14px; border-top: 2px solid; border-left: 2px solid; border-top-left-radius: 6px; }
+    .c-tr { top: 14px; right: 14px; border-top: 2px solid; border-right: 2px solid; border-top-right-radius: 6px; }
+    .c-bl { bottom: 14px; left: 14px; border-bottom: 2px solid; border-left: 2px solid; border-bottom-left-radius: 6px; }
+    .c-br { bottom: 14px; right: 14px; border-bottom: 2px solid; border-right: 2px solid; border-bottom-right-radius: 6px; }
+
+    /* LASER SCAN LINE DURING SCANNING */
+    .laser-sweep {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
+      box-shadow: 0 0 18px var(--accent);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .card.scanning .laser-sweep {
+      opacity: 0.75;
+      animation: laserMove 2.2s ease-in-out infinite;
+    }
+    @keyframes laserMove {
+      0% { top: 6%; opacity: 0; }
+      15% { opacity: 0.85; }
+      85% { opacity: 0.85; }
+      100% { top: 92%; opacity: 0; }
     }
 
+    .card.banned {
+      animation: shakeAlert 0.48s cubic-bezier(.36,.07,.19,.97) both;
+    }
     @keyframes shakeAlert {
       0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-8px); }
-      40% { transform: translateX(8px); }
-      60% { transform: translateX(-5px); }
-      80% { transform: translateX(5px); }
+      18% { transform: translateX(-8px); }
+      36% { transform: translateX(8px); }
+      54% { transform: translateX(-5px); }
+      72% { transform: translateX(5px); }
     }
 
+    /* STATUS PILL */
     .status-pill {
       display: inline-flex;
       align-items: center;
       gap: 8px;
       padding: 6px 16px;
-      border-radius: 100px;
-      font-size: 11px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
       font-weight: 700;
       letter-spacing: 1.2px;
       text-transform: uppercase;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
       background: rgba(99, 102, 241, 0.14);
-      color: #a5b4fc;
-      border: 1px solid rgba(99, 102, 241, 0.35);
+      color: #c7d2fe;
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      box-shadow: inset 0 0 12px rgba(99, 102, 241, 0.15);
+      transition: all 0.4s ease;
     }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: #818cf8; box-shadow: 0 0 8px #818cf8; }
-    .verified .status-pill { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
-    .verified .dot { background: #10b981; box-shadow: 0 0 8px #10b981; }
-    .already .status-pill { background: rgba(6, 182, 212, 0.14); color: #67e8f9; border-color: rgba(6, 182, 212, 0.4); }
-    .already .dot { background: #06b6d4; box-shadow: 0 0 8px #06b6d4; }
-    .banned .status-pill { background: rgba(244, 63, 94, 0.15); color: #fda4af; border-color: rgba(244, 63, 94, 0.4); }
-    .banned .dot { background: #f43f5e; box-shadow: 0 0 8px #f43f5e; }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .verified .status-pill { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+    .already .status-pill { background: rgba(6, 182, 212, 0.14); color: #67e8f9; border-color: rgba(6, 182, 212, 0.45); }
+    .banned .status-pill { background: rgba(244, 63, 94, 0.16); color: #fda4af; border-color: rgba(244, 63, 94, 0.5); }
 
-    .emblem-box {
-      width: 96px;
-      height: 96px;
-      margin: 0 auto 20px;
-      border-radius: 28px;
+    /* TRIPLE-RING HOLOGRAPHIC BIOMETRIC EMBLEM */
+    .emblem-stage {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      margin: 0 auto 18px;
+      display: grid;
+      place-items: center;
+    }
+
+    .ring-outer, .ring-mid {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .ring-outer {
+      border: 1.5px dashed var(--accent);
+      opacity: 0.55;
+      animation: spinSlow 14s linear infinite;
+    }
+    .ring-mid {
+      inset: 11px;
+      border: 2px solid transparent;
+      border-top-color: var(--accent-2);
+      border-bottom-color: var(--accent);
+      opacity: 0.8;
+      animation: spinRev 4.2s linear infinite;
+    }
+    .card.verified .ring-outer,
+    .card.already .ring-outer { border-style: solid; opacity: 0.35; animation: none; }
+    .card.verified .ring-mid,
+    .card.already .ring-mid { animation-duration: 9s; }
+    .card.banned .ring-mid { animation-duration: 1.8s; }
+
+    @keyframes spinSlow { to { transform: rotate(360deg); } }
+    @keyframes spinRev { to { transform: rotate(-360deg); } }
+
+    .ripple-wave {
+      position: absolute;
+      inset: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .card.scanning .ripple-wave { animation: rippleOut 2s ease-out infinite; }
+    .card.verified .ripple-wave,
+    .card.already .ripple-wave { animation: rippleOnce 0.9s ease-out 1; }
+    @keyframes rippleOut {
+      0% { transform: scale(0.95); opacity: 0.65; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+    @keyframes rippleOnce {
+      0% { transform: scale(0.9); opacity: 0.9; }
+      100% { transform: scale(1.85); opacity: 0; }
+    }
+
+    .emblem-core {
+      position: relative;
+      z-index: 3;
+      width: 86px;
+      height: 86px;
+      border-radius: 26px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 44px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1.5px solid rgba(99, 102, 241, 0.45);
-      box-shadow: inset 0 0 25px rgba(99, 102, 241, 0.2);
+      background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.12), rgba(10, 14, 28, 0.9));
+      border: 1.5px solid var(--accent);
+      box-shadow: inset 0 0 24px var(--accent-glow), 0 0 30px var(--accent-glow);
+      transition: all 0.45s ease;
     }
-    .scanning .emblem-box { animation: floatPulse 1.8s infinite ease-in-out; }
-    .verified .emblem-box { border-color: #10b981; background: rgba(16, 185, 129, 0.1); box-shadow: 0 0 30px rgba(16, 185, 129, 0.35); }
-    .already .emblem-box { border-color: #06b6d4; background: rgba(6, 182, 212, 0.1); box-shadow: 0 0 30px rgba(6, 182, 212, 0.35); }
-    .banned .emblem-box { border-color: #f43f5e; background: rgba(244, 63, 94, 0.1); box-shadow: 0 0 30px rgba(244, 63, 94, 0.4); }
-
-    @keyframes floatPulse {
-      0%, 100% { transform: translateY(0) scale(1); }
-      50% { transform: translateY(-4px) scale(1.04); }
+    .emblem-core svg {
+      width: 44px;
+      height: 44px;
+      stroke: var(--accent-2);
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 0 10px var(--accent-glow));
     }
 
-    h1 { font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; margin-bottom: 8px; }
-    .subtitle { font-size: 13.5px; color: #94a3b8; line-height: 1.55; margin-bottom: 22px; }
-
-    .loader-track { width: 100%; height: 7px; background: rgba(255, 255, 255, 0.06); border-radius: 99px; overflow: hidden; margin-bottom: 20px; }
-    .loader-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #6366f1, #06b6d4, #10b981); border-radius: 99px; transition: width 0.35s ease; }
-
-    .stats-card {
-      background: rgba(0, 0, 0, 0.45);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      border-radius: 18px;
-      padding: 14px 16px;
-      margin-bottom: 16px;
-      display: none;
-      text-align: left;
+    h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 25px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      margin-bottom: 7px;
+      background: linear-gradient(135deg, #ffffff 30%, #cbd5e1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
-    .stat-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 12.5px; }
-    .stat-item:last-child { border-bottom: none; }
-    .stat-label { color: #64748b; font-weight: 500; }
-    .stat-value { font-family: 'JetBrains Mono', monospace; font-weight: 600; color: #f1f5f9; }
+    .verified h1 { background: linear-gradient(135deg, #ffffff 10%, #6ee7b7 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .already h1 { background: linear-gradient(135deg, #ffffff 10%, #67e8f9 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .banned h1 { background: linear-gradient(135deg, #ffffff 10%, #fda4af 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 
-    .code-panel {
-      background: #07090e;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 16px;
-      padding: 12px 14px;
-      text-align: left;
-      margin-bottom: 18px;
-      display: none;
+    .subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.55;
+      margin-bottom: 20px;
+      padding: 0 4px;
     }
-    .code-panel.green { border-color: rgba(16, 185, 129, 0.4); }
-    .code-panel.cyan { border-color: rgba(6, 182, 212, 0.4); }
-    .code-panel.red { border-color: rgba(244, 63, 94, 0.45); }
 
-    .code-top {
+    /* PROGRESS BAR WITH PERCENTAGE */
+    .loader-wrap { margin-bottom: 18px; }
+    .loader-meta {
       display: flex;
       justify-content: space-between;
       font-family: 'JetBrains Mono', monospace;
       font-size: 10.5px;
-      font-weight: 600;
-      color: #94a3b8;
-      margin-bottom: 8px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      color: #a5b4fc;
+      margin-bottom: 6px;
     }
+    .loader-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .loader-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #6366f1, #06b6d4, #10b981);
+      box-shadow: 0 0 14px rgba(6, 182, 212, 0.7);
+      transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* LIVE SECURITY PIPELINE STEPS */
+    .steps-box {
+      background: var(--surface-dark);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+    .step-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: 12px;
+      color: #64748b;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      transition: color 0.3s ease;
+    }
+    .step-row:last-child { border-bottom: none; }
+    .step-row.active { color: #e2e8f0; }
+    .step-row.done { color: #6ee7b7; }
+    .step-row.fail { color: #fda4af; }
+    .step-left { display: flex; align-items: center; gap: 9px; font-weight: 600; }
+    .step-tag { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; opacity: 0.85; }
+
+    /* TELEMETRY STATS CARD */
+    .stats-card {
+      background: var(--surface-dark);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 12px 15px;
+      margin-bottom: 14px;
+      display: none;
+      text-align: left;
+    }
+    .stat-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 12.5px;
+    }
+    .stat-item:last-child { border-bottom: none; }
+    .stat-label { color: #7e8ea8; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .stat-val-wrap { display: flex; align-items: center; gap: 6px; }
+    .stat-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: #f1f5f9;
+      font-size: 12px;
+    }
+    .copy-mini {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #cbd5e1;
+      border-radius: 7px;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .copy-mini:active { transform: scale(0.92); background: var(--accent); color: #fff; }
+
+    /* TERMINAL CODE PANEL */
+    .code-panel {
+      background: #05070e;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      overflow: hidden;
+      text-align: left;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .code-panel.green { border-color: rgba(16, 185, 129, 0.45); }
+    .code-panel.cyan { border-color: rgba(6, 182, 212, 0.45); }
+    .code-panel.red { border-color: rgba(244, 63, 94, 0.5); }
+
+    .code-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 13px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .term-dots { display: flex; align-items: center; gap: 5px; }
+    .t-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .td-r { background: #fb7185; }
+    .td-y { background: #fbbf24; }
+    .td-g { background: #34d399; }
+
     pre {
       font-family: 'JetBrains Mono', monospace;
       font-size: 11px;
-      color: #34d399;
+      padding: 12px 14px;
+      color: #e2e8f0;
       white-space: pre-wrap;
       word-break: break-all;
-      line-height: 1.45;
-      max-height: 150px;
+      line-height: 1.5;
+      max-height: 165px;
       overflow-y: auto;
     }
-    pre.cyan-code { color: #22d3ee; }
-    pre.red-code { color: #fb7185; }
+    .jk { color: #93c5fd; }
+    .js { color: #6ee7b7; }
+    .jn { color: #fbbf24; }
+    .jb { color: #c084fc; }
+    pre.cyan-code .js { color: #67e8f9; }
+    pre.red-code .js { color: #fda4af; }
 
+    /* PRIMARY ACTION BUTTONS */
+    .btn-stack { display: flex; flex-direction: column; gap: 9px; }
     .main-btn {
       display: none;
       width: 100%;
-      padding: 15px;
+      padding: 15px 18px;
       border-radius: 16px;
       font-family: 'Space Grotesk', sans-serif;
-      font-size: 14px;
+      font-size: 14.5px;
       font-weight: 700;
       text-decoration: none;
       color: #ffffff;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.5px;
       background: linear-gradient(135deg, #10b981, #059669);
-      box-shadow: 0 12px 25px rgba(16, 185, 129, 0.35);
-      border: none;
+      box-shadow: 0 12px 28px rgba(16, 185, 129, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.15s ease;
+    }
+    .main-btn:active { transform: scale(0.97); }
+    .main-btn::after {
+      content: '';
+      position: absolute;
+      top: 0; left: -120%;
+      width: 60%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+      transform: skewX(-22deg);
+      animation: sheen 3.2s infinite;
+    }
+    @keyframes sheen {
+      0% { left: -120%; }
+      40%, 100% { left: 160%; }
+    }
+    .main-btn.cyan-btn { background: linear-gradient(135deg, #06b6d4, #2563eb); box-shadow: 0 12px 28px rgba(6, 182, 212, 0.38); }
+    .main-btn.red-btn { background: linear-gradient(135deg, #f43f5e, #be123c); box-shadow: 0 12px 28px rgba(244, 63, 94, 0.4); }
+
+    .sec-btn {
+      display: none;
+      width: 100%;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #cbd5e1;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
       cursor: pointer;
     }
-    .main-btn.cyan-btn { background: linear-gradient(135deg, #06b6d4, #2563eb); box-shadow: 0 12px 25px rgba(6, 182, 212, 0.35); }
-    .main-btn.red-btn { background: linear-gradient(135deg, #f43f5e, #be123c); box-shadow: 0 12px 25px rgba(244, 63, 94, 0.35); }
 
+    /* DOCS VIEW (WHEN OPENED WITHOUT ?userid) */
     #docsView { display: none; text-align: left; }
     .url-box {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      padding: 10px 12px;
-      border-radius: 12px;
+      background: rgba(5, 8, 18, 0.78);
+      border: 1px solid rgba(99, 102, 241, 0.25);
+      padding: 11px 13px;
+      border-radius: 14px;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
+      font-size: 10.5px;
       color: #cbd5e1;
-      margin-bottom: 12px;
+      margin-bottom: 11px;
       word-break: break-all;
+      line-height: 1.5;
     }
+    .url-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      color: #a5b4fc;
+      font-weight: 700;
+    }
+
+    .footer-tag {
+      margin-top: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: #475569;
+      text-align: center;
+      letter-spacing: 0.7px;
+    }
+
+    /* TOAST */
+    #toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
+  <canvas id="bgCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+  <div class="ambient-orb orb-1"></div>
+  <div class="ambient-orb orb-2"></div>
+  <div class="cyber-grid"></div>
+  <div id="toast">Copied!</div>
 
   <div class="wrapper">
-    <div id="card" class="card scanning">
-      <div class="status-pill">
-        <span class="dot"></span>
-        <span id="badgeText">DEVICE SECURITY CHECK</span>
+    <div class="hud-header">
+      <div class="hud-brand">
+        <span class="hud-live-dot"></span>
+        <span>SHIELD PROTOCOL v6</span>
       </div>
-
-      <div class="emblem-box" id="iconBox">🛡️</div>
-
-      <h1 id="titleText">Checking Device...</h1>
-      <p class="subtitle" id="subText">Please wait while we verify your device signature.</p>
-
-      <div class="loader-track" id="loaderBox">
-        <div class="loader-bar" id="loaderBar"></div>
-      </div>
-
-      <div class="stats-card" id="statsCard"></div>
-
-      <div class="code-panel" id="apiPanel">
-        <div class="code-top">
-          <span>⚡ LIVE API OUTPUT</span>
-          <span id="httpTag">HTTP 200</span>
-        </div>
-        <pre id="apiCode"></pre>
-      </div>
-
-      <div id="docsView">
-        <div class="url-box">
-          <b>🔗 Verification Link:</b><br>
-          https://verification-sigma-flax.vercel.app/?userid=7335163273&bot=Kumar_api_bot
-        </div>
-
-        <div class="url-box">
-          <b>📡 API Check Endpoint:</b><br>
-          https://verification-sigma-flax.vercel.app/api/verify?userid=7335163273&bot=Kumar_api_bot
-        </div>
-
-        <div class="code-panel green" style="display:block;">
-          <div class="code-top">
-            <span style="color:#34d399;">✅ 1. SUCCESSFULLY VERIFIED</span>
-            <span style="color:#34d399;">200 OK</span>
-          </div>
-          <pre id="docSuccess"></pre>
-        </div>
-
-        <div class="code-panel cyan" style="display:block;">
-          <div class="code-top">
-            <span style="color:#22d3ee;">🛡️ 2. ALREADY VERIFIED (SAME USER)</span>
-            <span style="color:#22d3ee;">200 OK</span>
-          </div>
-          <pre class="cyan-code" id="docAlready"></pre>
-        </div>
-
-        <div class="code-panel red" style="display:block;">
-          <div class="code-top">
-            <span style="color:#fb7185;">🚫 3. FAILED / DIRECT BANNED (2ND USER)</span>
-            <span style="color:#fb7185;">403 BANNED</span>
-          </div>
-          <pre class="red-code" id="docBanned"></pre>
-        </div>
-      </div>
-
-      <a href="#" id="botButton" class="main-btn">🚀 RETURN TO BOT</a>
+      <span>1-USER • 1-DEVICE</span>
     </div>
+
+    <div class="card-frame">
+      <div id="card" class="card scanning">
+        <div class="corner c-tl"></div>
+        <div class="corner c-tr"></div>
+        <div class="corner c-bl"></div>
+        <div class="corner c-br"></div>
+        <div class="laser-sweep"></div>
+
+        <div class="status-pill">
+          <span class="dot"></span>
+          <span id="badgeText">DEVICE SECURITY CHECK</span>
+        </div>
+
+        <div class="emblem-stage">
+          <div class="ring-outer"></div>
+          <div class="ring-mid"></div>
+          <div class="ripple-wave"></div>
+          <div class="emblem-core" id="iconBox">
+            <!-- Biometric Shield SVG -->
+            <svg viewBox="0 0 24 24">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="M9 12a3 3 0 0 1 6 0v2"/>
+              <path d="M12 11v4"/>
+            </svg>
+          </div>
+        </div>
+
+        <h1 id="titleText">Scanning Device...</h1>
+        <p class="subtitle" id="subText">Analyzing hardware signature &amp; single-account security lock.</p>
+
+        <div class="loader-wrap" id="loaderBox">
+          <div class="loader-meta">
+            <span id="loaderLabel">INITIALIZING SHIELD...</span>
+            <span id="loaderPct">0%</span>
+          </div>
+          <div class="loader-track">
+            <div class="loader-bar" id="loaderBar"></div>
+          </div>
+        </div>
+
+        <div class="steps-box" id="stepsBox">
+          <div class="step-row active" id="st1">
+            <span class="step-left"><span id="st1Ico">◎</span> Hardware Fingerprint Hash</span>
+            <span class="step-tag" id="st1Tag">SCANNING</span>
+          </div>
+          <div class="step-row" id="st2">
+            <span class="step-left"><span id="st2Ico">○</span> Single-Device Policy Check</span>
+            <span class="step-tag" id="st2Tag">WAITING</span>
+          </div>
+          <div class="step-row" id="st3">
+            <span class="step-left"><span id="st3Ico">○</span> Cloud Token Handshake</span>
+            <span class="step-tag" id="st3Tag">WAITING</span>
+          </div>
+        </div>
+
+        <div class="stats-card" id="statsCard"></div>
+
+        <div class="code-panel" id="apiPanel">
+          <div class="code-top">
+            <div class="term-dots">
+              <span class="t-dot td-r"></span>
+              <span class="t-dot td-y"></span>
+              <span class="t-dot td-g"></span>
+              <span style="margin-left:6px;">LIVE API OUTPUT</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span id="httpTag">HTTP 200</span>
+              <button type="button" class="copy-mini" onclick="copyText(lastApiJsonStr, 'API JSON copied!')">COPY</button>
+            </div>
+          </div>
+          <pre id="apiCode"></pre>
+        </div>
+
+        <div id="docsView">
+          <div class="url-box">
+            <div class="url-head">
+              <span>🔗 Verification Link</span>
+              <button type="button" class="copy-mini" onclick="copyText('https://verification-sigma-flax.vercel.app/?userid=7335163273&bot=Kumar_api_bot', 'Verification Link copied!')">COPY</button>
+            </div>
+            https://verification-sigma-flax.vercel.app/?userid=7335163273&amp;bot=Kumar_api_bot
+          </div>
+
+          <div class="url-box">
+            <div class="url-head">
+              <span>📡 API Check Endpoint</span>
+              <button type="button" class="copy-mini" onclick="copyText('https://verification-sigma-flax.vercel.app/api/verify?userid=7335163273&bot=Kumar_api_bot', 'API Endpoint copied!')">COPY</button>
+            </div>
+            https://verification-sigma-flax.vercel.app/api/verify?userid=7335163273&amp;bot=Kumar_api_bot
+          </div>
+
+          <div class="code-panel green" style="display:block;">
+            <div class="code-top">
+              <span style="color:#34d399;">✅ 1. SUCCESSFULLY VERIFIED</span>
+              <span style="color:#34d399;">200 OK</span>
+            </div>
+            <pre id="docSuccess"></pre>
+          </div>
+
+          <div class="code-panel cyan" style="display:block;">
+            <div class="code-top">
+              <span style="color:#22d3ee;">🛡️ 2. ALREADY VERIFIED (SAME USER)</span>
+              <span style="color:#22d3ee;">200 OK</span>
+            </div>
+            <pre class="cyan-code" id="docAlready"></pre>
+          </div>
+
+          <div class="code-panel red" style="display:block;">
+            <div class="code-top">
+              <span style="color:#fb7185;">🚫 3. FAILED / DIRECT BANNED (2ND USER)</span>
+              <span style="color:#fb7185;">403 BANNED</span>
+            </div>
+            <pre class="red-code" id="docBanned"></pre>
+          </div>
+        </div>
+
+        <div class="btn-stack">
+          <a href="#" id="botButton" class="main-btn">🚀 RETURN TO BOT</a>
+          <button type="button" id="closeMiniBtn" class="sec-btn" onclick="closeMiniApp()">✕ Close Verification Window</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-tag">END-TO-END HARDWARE BINDING • ZERO-TRUST ANTI-CHEAT</div>
   </div>
 
   <script>
+    // Safe Telegram Mini App enhancement (works equally well in normal browser)
+    const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+    if (tg) {
+      try { tg.ready(); tg.expand(); } catch (e) {}
+    }
+
+    function closeMiniApp() {
+      if (tg) { try { tg.close(); return; } catch (e) {} }
+      window.close();
+    }
+
+    function triggerHaptic(type) {
+      try {
+        if (!tg || !tg.HapticFeedback) return;
+        if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
+        else if (type === 'error') tg.HapticFeedback.notificationOccurred('error');
+        else tg.HapticFeedback.impactOccurred('light');
+      } catch (e) {}
+    }
+
+    let lastApiJsonStr = '';
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.innerText = msg;
+      el.classList.add('show');
+      clearTimeout(window._tTimer);
+      window._tTimer = setTimeout(() => el.classList.remove('show'), 2000);
+    }
+
+    function copyText(text, label) {
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(label || 'Copied!'));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(label || 'Copied!');
+      }
+      triggerHaptic('light');
+    }
+
+    function escHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function highlightJson(obj) {
+      const raw = escHtml(JSON.stringify(obj, null, 2));
+      return raw.replace(
+        /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+        (match) => {
+          if (/^"/.test(match)) {
+            return /:$/.test(match) ? `<span class="jk">${match}</span>` : `<span class="js">${match}</span>`;
+          }
+          if (/true|false|null/.test(match)) return `<span class="jb">${match}</span>`;
+          return `<span class="jn">${match}</span>`;
+        }
+      );
+    }
+
+    // SVG Icons for each state
+    const ICONS = {
+      verified: `<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>`,
+      already: `<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="11" r="3"/><path d="M12 14v2"/></svg>`,
+      banned: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>`,
+      gateway: `<svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+      error: `<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
+    };
+
+    // ========================================================================
+    // 60FPS NEURAL CYBER BACKGROUND CANVAS
+    // ========================================================================
+    let bgThemeColor = '99, 102, 241';
+    (function initNeuralBg() {
+      const cv = document.getElementById('bgCanvas');
+      const ctx = cv.getContext('2d');
+      let W = 0, H = 0;
+      const pts = [];
+      function resize() {
+        W = cv.width = window.innerWidth;
+        H = cv.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resize);
+      resize();
+      for (let i = 0; i < 34; i++) {
+        pts.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: (Math.random() - 0.5) * 0.45,
+          r: 1.3 + Math.random() * 1.6
+        });
+      }
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          p.x += p.vx; p.y += p.vy;
+          if (p.x < 0 || p.x > W) p.vx *= -1;
+          if (p.y < 0 || p.y > H) p.vy *= -1;
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${bgThemeColor}, 0.55)`;
+          ctx.fill();
+
+          for (let j = i + 1; j < pts.length; j++) {
+            const q = pts[j];
+            const dist = Math.hypot(p.x - q.x, p.y - q.y);
+            if (dist < 115) {
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(q.x, q.y);
+              ctx.strokeStyle = `rgba(${bgThemeColor}, ${(1 - dist / 115) * 0.22})`;
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+        }
+        requestAnimationFrame(draw);
+      }
+      draw();
+    })();
+
+    // CONFETTI BURST ON SUCCESSFUL VERIFICATION
+    function launchVerifyConfetti(palette) {
+      const cv = document.getElementById('fxCanvas');
+      const ctx = cv.getContext('2d');
+      cv.width = window.innerWidth;
+      cv.height = window.innerHeight;
+      let pieces = [];
+      for (let i = 0; i < 55; i++) {
+        pieces.push({
+          x: cv.width / 2 + (Math.random() - 0.5) * 100,
+          y: cv.height * 0.34,
+          vx: (Math.random() - 0.5) * 9.5,
+          vy: -Math.random() * 9 - 2,
+          size: 4 + Math.random() * 5,
+          rot: Math.random() * 6,
+          vr: (Math.random() - 0.5) * 0.26,
+          c: palette[i % palette.length],
+          life: 1
+        });
+      }
+      function tick() {
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        pieces = pieces.filter((p) => p.life > 0.03);
+        for (const p of pieces) {
+          p.x += p.vx; p.y += p.vy; p.vy += 0.26; p.rot += p.vr; p.life -= 0.017;
+          ctx.save();
+          ctx.globalAlpha = p.life;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.c;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          ctx.restore();
+        }
+        if (pieces.length) requestAnimationFrame(tick);
+        else ctx.clearRect(0, 0, cv.width, cv.height);
+      }
+      tick();
+    }
+
+    function setStepState(num, status, tagText) {
+      const row = document.getElementById('st' + num);
+      const ico = document.getElementById('st' + num + 'Ico');
+      const tag = document.getElementById('st' + num + 'Tag');
+      row.className = 'step-row ' + status;
+      ico.innerText = status === 'done' ? '✓' : status === 'fail' ? '✕' : status === 'active' ? '◎' : '○';
+      tag.innerText = tagText;
+    }
+
+    // ========================================================================
+    // EXACT ORIGINAL HARDWARE FINGERPRINTING & VERIFICATION LOGIC (0% CHANGED)
+    // ========================================================================
     function getHardwareFingerprint() {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
@@ -311,53 +970,73 @@
       const subText = document.getElementById('subText');
       const loaderBox = document.getElementById('loaderBox');
       const loaderBar = document.getElementById('loaderBar');
+      const loaderPct = document.getElementById('loaderPct');
+      const loaderLabel = document.getElementById('loaderLabel');
+      const stepsBox = document.getElementById('stepsBox');
       const statsCard = document.getElementById('statsCard');
       const apiPanel = document.getElementById('apiPanel');
       const apiCode = document.getElementById('apiCode');
       const httpTag = document.getElementById('httpTag');
       const botButton = document.getElementById('botButton');
+      const closeMiniBtn = document.getElementById('closeMiniBtn');
       const docsView = document.getElementById('docsView');
 
       // Jar website direct open keli (without ?userid)
       if (!userId) {
         loaderBox.style.display = 'none';
+        stepsBox.style.display = 'none';
+        card.className = 'card already';
+        document.body.className = 'state-already';
+        bgThemeColor = '6, 182, 212';
         badgeText.innerText = 'API GATEWAY ACTIVE';
-        iconBox.innerText = '⚡';
+        iconBox.innerHTML = ICONS.gateway;
         titleText.innerText = 'Verification API Ready';
         subText.innerText = 'Below are the live API responses for Verified, Already Verified, and Banned states:';
         docsView.style.display = 'block';
 
-        document.getElementById('docSuccess').innerText = JSON.stringify({
+        document.getElementById('docSuccess').innerHTML = highlightJson({
           ok: true, code: 200, status: "verified", verified: true, banned: false,
           access: "GRANTED ✅", bot: "kumar_api_bot", userid: "7335163273",
           deviceId: "DEV-460FCEA5", accounts_count: 1,
           message: "Verification Successful ✅! First account locked to this device."
-        }, null, 2);
+        });
 
-        document.getElementById('docAlready').innerText = JSON.stringify({
+        document.getElementById('docAlready').innerHTML = highlightJson({
           ok: true, code: 200, status: "already_verified", verified: true, banned: false,
           access: "ALREADY VERIFIED ✅", bot: "kumar_api_bot", userid: "7335163273",
           deviceId: "DEV-460FCEA5", accounts_count: 1,
           message: "Already Verified ✅! Your primary account is verified on this device."
-        }, null, 2);
+        });
 
-        document.getElementById('docBanned').innerText = JSON.stringify({
+        document.getElementById('docBanned').innerHTML = highlightJson({
           ok: false, code: 403, status: "banned", verified: false, banned: true,
           access: "DENIED 🚫", reason: "MULTIPLE_ACCOUNTS_SAME_DEVICE",
           bot: "kumar_api_bot", first_userid: "7335163273", current_userid: "8609907744",
           deviceId: "DEV-460FCEA5", accounts_count: 2,
           message: "Direct Banned 🚫! This device is already locked to 1st User (7335163273)."
-        }, null, 2);
+        });
         return;
       }
 
-      loaderBar.style.width = '40%';
-      await sleep(250);
+      loaderBar.style.width = '38%';
+      loaderPct.innerText = '38%';
+      loaderLabel.innerText = 'GENERATING ENTROPY...';
+      await sleep(240);
+      setStepState(1, 'done', 'LOCKED');
+      setStepState(2, 'active', 'VERIFYING');
+
       subText.innerText = 'Checking single-account security policy...';
-      loaderBar.style.width = '85%';
-      await sleep(300);
+      loaderBar.style.width = '82%';
+      loaderPct.innerText = '82%';
+      loaderLabel.innerText = 'CHECKING DEVICE POLICY...';
+      await sleep(280);
+      setStepState(2, 'done', 'CHECKED');
+      setStepState(3, 'active', 'SYNCING');
+
       loaderBar.style.width = '100%';
-      await sleep(200);
+      loaderPct.innerText = '100%';
+      loaderLabel.innerText = 'FINALIZING HANDSHAKE...';
+      await sleep(180);
 
       let deviceId = localStorage.getItem('shield_device_v6');
       if (!deviceId) {
@@ -411,87 +1090,107 @@
         apiPanel.style.display = 'block';
         botButton.style.display = 'block';
         botButton.href = `https://t.me/${botName}`;
+        if (tg && tg.initData) closeMiniBtn.style.display = 'block';
 
-        apiCode.innerText = JSON.stringify(data, null, 2);
+        lastApiJsonStr = JSON.stringify(data, null, 2);
+        apiCode.innerHTML = highlightJson(data);
 
         // 1. DIRECT BANNED (Fakt jevha 2nd User ID vegla asel)
         if (
           (data.status === 'banned' || data.banned === true) &&
           String(data.first_userid) !== String(data.current_userid)
         ) {
+          setStepState(3, 'fail', 'BLOCKED');
+          document.body.className = 'state-banned';
+          bgThemeColor = '244, 63, 94';
           card.className = 'card banned';
           apiPanel.className = 'code-panel red';
           apiCode.className = 'red-code';
           badgeText.innerText = 'DIRECT BANNED 🚫';
-          iconBox.innerText = '🚫';
+          iconBox.innerHTML = ICONS.banned;
           titleText.innerText = 'Device Banned!';
           subText.innerText = '2 different accounts detected on the same device for this bot!';
           httpTag.innerText = 'HTTP 403 BANNED';
           httpTag.style.color = '#fb7185';
+          triggerHaptic('error');
 
           botButton.className = 'main-btn red-btn';
           botButton.innerText = '🚫 BANNED ON @' + botName;
 
           statsCard.innerHTML = `
-            <div class="stat-item"><span class="stat-label">Bot</span><span class="stat-value">@${botName}</span></div>
-            <div class="stat-item"><span class="stat-label">1st User (Safe)</span><span class="stat-value" style="color:#34d399">${data.first_userid}</span></div>
-            <div class="stat-item"><span class="stat-label">2nd User (Banned)</span><span class="stat-value" style="color:#fb7185">${data.current_userid}</span></div>
-            <div class="stat-item"><span class="stat-label">Device ID</span><span class="stat-value">${deviceId}</span></div>
-            <div class="stat-item"><span class="stat-label">Status</span><span class="stat-value" style="color:#fb7185">DIRECT BANNED 🚫</span></div>
+            <div class="stat-item"><span class="stat-label">🤖 Bot</span><span class="stat-value">@${escHtml(botName)}</span></div>
+            <div class="stat-item"><span class="stat-label">✅ 1st User (Safe)</span><span class="stat-value" style="color:#34d399">${escHtml(data.first_userid)}</span></div>
+            <div class="stat-item"><span class="stat-label">🚫 2nd User (Banned)</span><span class="stat-value" style="color:#fb7185">${escHtml(data.current_userid)}</span></div>
+            <div class="stat-item"><span class="stat-label">📱 Device ID</span><span class="stat-val-wrap"><span class="stat-value">${escHtml(deviceId)}</span><button type="button" class="copy-mini" onclick="copyText('${escHtml(deviceId)}','Device ID copied!')">COPY</button></span></div>
+            <div class="stat-item"><span class="stat-label">🔒 Status</span><span class="stat-value" style="color:#fb7185">DIRECT BANNED 🚫</span></div>
           `;
         }
         // 2. ALREADY VERIFIED (Same 1st User parat aala)
         else if (data.status === 'already_verified') {
           if (!savedOwner) localStorage.setItem(ownerKey, userId);
+          setStepState(3, 'done', 'VERIFIED');
+          document.body.className = 'state-already';
+          bgThemeColor = '6, 182, 212';
           card.className = 'card already';
           apiPanel.className = 'code-panel cyan';
           apiCode.className = 'cyan-code';
           badgeText.innerText = 'ALREADY VERIFIED ✅';
-          iconBox.innerText = '🛡️';
+          iconBox.innerHTML = ICONS.already;
           titleText.innerText = 'Already Verified!';
           subText.innerText = 'Your account is already verified on this device. You can continue using the bot!';
           httpTag.innerText = 'HTTP 200 OK';
           httpTag.style.color = '#22d3ee';
+          triggerHaptic('success');
+          launchVerifyConfetti(['#06b6d4', '#38bdf8', '#818cf8', '#ffffff']);
 
           botButton.className = 'main-btn cyan-btn';
           botButton.innerText = '🚀 CONTINUE TO @' + botName;
 
           statsCard.innerHTML = `
-            <div class="stat-item"><span class="stat-label">Bot</span><span class="stat-value">@${botName}</span></div>
-            <div class="stat-item"><span class="stat-label">User ID</span><span class="stat-value">${userId}</span></div>
-            <div class="stat-item"><span class="stat-label">Device ID</span><span class="stat-value">${deviceId}</span></div>
-            <div class="stat-item"><span class="stat-label">Status</span><span class="stat-value" style="color:#22d3ee">ALREADY VERIFIED ✅</span></div>
+            <div class="stat-item"><span class="stat-label">🤖 Bot</span><span class="stat-value">@${escHtml(botName)}</span></div>
+            <div class="stat-item"><span class="stat-label">🆔 User ID</span><span class="stat-value">${escHtml(userId)}</span></div>
+            <div class="stat-item"><span class="stat-label">📱 Device ID</span><span class="stat-val-wrap"><span class="stat-value">${escHtml(deviceId)}</span><button type="button" class="copy-mini" onclick="copyText('${escHtml(deviceId)}','Device ID copied!')">COPY</button></span></div>
+            <div class="stat-item"><span class="stat-label">🛡️ Status</span><span class="stat-value" style="color:#22d3ee">ALREADY VERIFIED ✅</span></div>
           `;
         }
         // 3. FIRST TIME VERIFIED
         else {
           if (!savedOwner) localStorage.setItem(ownerKey, userId);
+          setStepState(3, 'done', 'VERIFIED');
+          document.body.className = 'state-verified';
+          bgThemeColor = '16, 185, 129';
           card.className = 'card verified';
           apiPanel.className = 'code-panel green';
           badgeText.innerText = 'VERIFICATION COMPLETE ✅';
-          iconBox.innerText = '✅';
+          iconBox.innerHTML = ICONS.verified;
           titleText.innerText = 'Successfully Verified!';
           subText.innerText = 'Your device has been verified and locked to your primary account.';
           httpTag.innerText = 'HTTP 200 OK';
           httpTag.style.color = '#34d399';
+          triggerHaptic('success');
+          launchVerifyConfetti(['#10b981', '#34d399', '#06b6d4', '#fbbf24']);
 
           botButton.className = 'main-btn';
           botButton.innerText = '🚀 CONTINUE TO @' + botName;
 
           statsCard.innerHTML = `
-            <div class="stat-item"><span class="stat-label">Bot</span><span class="stat-value">@${botName}</span></div>
-            <div class="stat-item"><span class="stat-label">User ID</span><span class="stat-value">${userId}</span></div>
-            <div class="stat-item"><span class="stat-label">Device ID</span><span class="stat-value">${deviceId}</span></div>
-            <div class="stat-item"><span class="stat-label">Status</span><span class="stat-value" style="color:#34d399">VERIFIED ✅</span></div>
+            <div class="stat-item"><span class="stat-label">🤖 Bot</span><span class="stat-value">@${escHtml(botName)}</span></div>
+            <div class="stat-item"><span class="stat-label">🆔 User ID</span><span class="stat-value">${escHtml(userId)}</span></div>
+            <div class="stat-item"><span class="stat-label">📱 Device ID</span><span class="stat-val-wrap"><span class="stat-value">${escHtml(deviceId)}</span><button type="button" class="copy-mini" onclick="copyText('${escHtml(deviceId)}','Device ID copied!')">COPY</button></span></div>
+            <div class="stat-item"><span class="stat-label">🛡️ Status</span><span class="stat-value" style="color:#34d399">VERIFIED ✅</span></div>
           `;
         }
       } catch (err) {
+        setStepState(3, 'fail', 'ERROR');
+        document.body.className = 'state-banned';
+        bgThemeColor = '244, 63, 94';
         card.className = 'card banned';
         loaderBox.style.display = 'none';
         badgeText.innerText = 'NETWORK ERROR';
-        iconBox.innerText = '⚠️';
+        iconBox.innerHTML = ICONS.error;
         titleText.innerText = 'Connection Error';
         subText.innerText = err.message;
+        triggerHaptic('error');
       }
     }
 
